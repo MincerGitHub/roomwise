@@ -55,10 +55,7 @@ body { background: var(--bg-page); color: var(--text-primary); }
 #root .app-shell *,
 #root .app-shell *::before,
 #root .app-shell *::after {
-  box-shadow: none !important;
   text-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 #root .app-shell :where(h1,h2,h3,h4,p,span,strong,small,label,button,input,select,textarea,summary,legend,a,pre,li) {
   font-family: inherit;
@@ -157,13 +154,11 @@ body { background: var(--bg-page); color: var(--text-primary); }
 #root .app-shell input[type=file]:enabled::file-selector-button:hover {
   background: var(--control-hover) !important;
   border-color: var(--primary-border) !important;
-  transform: none !important;
 }
 #root .app-shell :is(button:not(.context-menu-dismiss),[role=button],summary):active:not(:disabled):not([aria-disabled=true]),
 #root .app-shell input[type=file]:enabled::file-selector-button:active {
   background: var(--control-active) !important;
   border-color: var(--primary) !important;
-  transform: none !important;
 }
 #root .app-shell :is(button:disabled,[aria-disabled=true]),
 #root .app-shell input[type=file]:disabled::file-selector-button {

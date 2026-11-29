@@ -1,23 +1,10 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadFurnitureModel,releaseFurnitureObject as release} from './furnitureModel';
 import {createFurniture,displayFurnitureVertexColors} from './furnitureMesh';
 import type {Item} from './types';
 
 export type ModelState={id:string;label:string;status:'loading'|'loaded'|'error'|'procedural'};
 type Entry={item:Item;key:string;root:THREE.Group;content:THREE.Group;size:THREE.Vector3;state:ModelState['status']};
-
-function release(object:THREE.Object3D){
- const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
- object.traverse(child=>{
-  if(!(child instanceof THREE.Mesh||child instanceof THREE.LineSegments))return;
-  geometries.add(child.geometry);
-  for(const material of Array.isArray(child.material)?child.material:[child.material]){
-   materials.add(material);
-   for(const value of Object.values(material))if(value instanceof THREE.Texture)textures.add(value);
-  }
- });
- textures.forEach(texture=>texture.dispose());materials.forEach(material=>material.dispose());geometries.forEach(geometry=>geometry.dispose());
-}
 
 function outline(){
  const group=new THREE.Group(),geometry=new THREE.BoxGeometry(1,1,1);
@@ -32,7 +19,6 @@ function outline(){
 export class FurnitureObjects{
  readonly groups=new Map<string,THREE.Group>();
  private entries=new Map<string,Entry>();
- private loader=new GLTFLoader();
  private stateKey='';
  constructor(private parent:THREE.Group,private changed:(states:ModelState[])=>void){}
 
@@ -72,9 +58,9 @@ export class FurnitureObjects{
     if(this.entries.get(item.id)!==pending)return;
     pending.state='error';this.notify();
    };
-   this.loader.load(item.assetUrl,glb=>{
-    if(this.entries.get(item.id)!==pending){release(glb.scene);return}
-    const model=glb.scene,bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+   loadFurnitureModel(item.assetUrl).then(model=>{
+    if(this.entries.get(item.id)!==pending){release(model);return}
+    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
     if(!size.toArray().every(value=>Number.isFinite(value)&&value>=.0001)){release(model);failed();return}
     displayFurnitureVertexColors(model);
     const center=bounds.getCenter(new THREE.Vector3());model.position.set(-center.x,-bounds.min.y,-center.z);
@@ -82,7 +68,7 @@ export class FurnitureObjects{
     const wrapper=new THREE.Group();wrapper.add(model);pending.root.add(wrapper);
     pending.content=wrapper;pending.size=size;pending.state='loaded';
     this.pose(pending);this.notify();
-   },undefined,failed);
+   }).catch(failed);
   }
   this.notify();
  }

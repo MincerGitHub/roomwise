@@ -69,13 +69,13 @@ def _seat_offsets(table, seats):
     return offsets
 
 
-def _groups(items, assignments=None, pairs=None):
+def _groups(items, assignments=None, pairs=None, independent_ids=()):
     """Bind existing objects only; never create or remove an owned object."""
     used = set()
     groups = []
     beds = [item for item in items if item["category"] in BEDS]
     for bed in beds:
-        stands = [item for item in items if item["category"] == "nightstand" and item["id"] not in used]
+        stands = [item for item in items if item["category"] == "nightstand" and item["id"] not in used and item["id"] not in independent_ids]
         # With several beds, a stand belongs to its closest existing bed.
         stands = [stand for stand in stands if (assignments or {}).get(stand["id"], {}).get("targetId", min(beds, key=lambda b: math.dist((stand["x"], stand["z"]), (b["x"], b["z"])))["id"]) == bed["id"]]
         stands.sort(key=lambda item: math.dist((item["x"], item["z"]), (bed["x"], bed["z"])))
@@ -89,7 +89,7 @@ def _groups(items, assignments=None, pairs=None):
             partners.setdefault(aid, []).append(bid)
     by_id = {item["id"]: item for item in items}
     for table in tables:
-        attached = [by_id[seat_id] for seat_id in partners.get(table["id"], [])]
+        attached = [by_id[seat_id] for seat_id in partners.get(table["id"], []) if seat_id not in independent_ids]
         used.update(item["id"] for item in [table, *attached])
         groups.append((table, attached, "table"))
     for item in items:
@@ -110,6 +110,33 @@ def _anchor_positions(anchor, attached, kind, scene, rng):
     if anchor.get("locked"):
         yield deepcopy(anchor)
         return
+    centered = any(goal["kind"] == "center_item" and goal["itemId"] == anchor["id"]
+                   for goal in scene.get("roomGoals", []))
+    if centered:
+        from .room_goals import room_center
+        x, z = room_center(scene["room"])
+        for dx, dz in [(0., 0.), (0., -.15), (0., .15), (-.15, 0.), (.15, 0.)]:
+            for rotation in dict.fromkeys([anchor.get("rotation", 0), 0., 90., 180., 270.]):
+                yield {**anchor, "x": x + dx, "z": z + dz, "rotation": rotation}
+        return
+    if scene.get("roomGoals"):
+        yield deepcopy(anchor)
+        from .room_goals import goal_zone, blocks_floor
+        if blocks_floor(anchor):
+            # Push a blocking footprint to each edge of the requested empty
+            # area. These exact boundaries also cover tight placements that
+            # a coarse wall grid would miss; normal checks still decide fit.
+            for goal in scene["roomGoals"]:
+                if goal["kind"] == "center_item":
+                    continue
+                zone = goal_zone(scene["room"], goal)
+                if zone is None or zone.is_empty:
+                    continue
+                x0, z0, x1, z1 = zone.bounds
+                a0, b0, a1, b1 = footprint(anchor).bounds
+                for dx, dz in [(x0-a1-.001, 0), (x1-a0+.001, 0),
+                               (0, z0-b1-.001), (0, z1-b0+.001)]:
+                    yield {**anchor, "x": anchor["x"]+dx, "z": anchor["z"]+dz}
     if anchor["category"] in WALL_APPLIANCES:
         yield from appliance_placements(anchor,scene["room"])
         return
@@ -190,9 +217,12 @@ def functional_template(scene, rng, budget=None):
     """
     from .generator import _location_cost
 
-    if any(preference.get("required") for preference in scene.get("preferences", [])):
+    if not scene.get("roomGoals") and any(preference.get("required") for preference in scene.get("preferences", [])):
         return None
-    groups = _groups(scene["items"], bedside_assignments(scene), functional_pairs(scene))
+    center_ids = {goal["itemId"] for goal in scene.get("roomGoals", []) if goal["kind"] == "center_item"}
+    groups = _groups(scene["items"], bedside_assignments(scene), functional_pairs(scene), center_ids)
+    if center_ids:
+        groups.sort(key=lambda group: group[0]["id"] not in center_ids)
     fixed = [deepcopy(item) for item in scene["items"] if item.get("locked")]
     if any(placement_errors(item, scene["room"], fixed[:index], gap=0) for index, item in enumerate(fixed)):
         return None
@@ -251,11 +281,15 @@ def functional_template(scene, rng, budget=None):
                     accepted.append(item)
                 if len(accepted) != len(group):
                     continue
+                if scene.get("roomGoals"):
+                    from .room_goals import room_goals_pass
+                    if not room_goals_pass({**scene, "items": [*obstacles, *group]}, partial=True):
+                        continue
                 fingerprint = tuple((item["id"], round(item["x"], 3), round(item["z"], 3), round(item.get("rotation", 0), 2)) for item in group)
                 if fingerprint in seen:
                     continue
                 seen.add(fingerprint)
-                local = sum(_location_cost(item, scene, scene, [*obstacles, *[other for other in group if other["id"] != item["id"]]], .15) for item in group)
+                local = sum(_location_cost(item, scene, scene, [*obstacles, *[other for other in group if other["id"] != item["id"]]], 2.5 if scene.get("roomGoals") else .15) for item in group)
                 options.append((local + rng.uniform(0, .04), group))
         if not options or exhausted:
             return None

@@ -1,0 +1,509 @@
+/* Surface and interaction layer; workspace geometry stays in its layout sheets. */
+@property --press-scale {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+:root {
+  color-scheme: light;
+  --primary: #47755a;
+  --primary-strong: #376449;
+  --primary-bg: #e8f0e1;
+  --primary-hover: #e1edda;
+  --primary-border: #b8d0ae;
+  --bg-page: #f0f4ed;
+  --bg-subtle: #f6f8f3;
+  --bg-mint: #f2f6ee;
+  --text-primary: #1d1d1f;
+  --text-secondary: #5b6754;
+  --text-muted: #7e8b78;
+  --text-disabled: #a3ae9a;
+  --border-base: #d4e0cd;
+  --border-light: #e1eadd;
+  --success-text: #367451;
+  --success-bg: #edf6f0;
+  --warning-text: #986923;
+  --warning-bg: #fcf5e9;
+  --error-text: #b44949;
+  --error-bg: #fff0ef;
+  --glass: linear-gradient(145deg, rgb(251 253 248 / 86%), rgb(237 245 231 / 67%));
+  --glass-border: rgb(255 255 255 / 86%);
+  --glass-shadow: 0 8px 32px -16px rgb(51 77 41 / 17%), 0 1px 3px rgb(51 77 41 / 4%), inset 0 1px 0 rgb(255 255 255 / 92%);
+  --glass-shadow-hover: 0 16px 34px -14px rgb(51 77 41 / 21%), 0 3px 10px rgb(51 77 41 / 5%), inset 0 1px 0 rgb(255 255 255 / 96%);
+}
+
+body {
+  background: #f0f4ed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+#root .app-shell {
+  --color-bg-white: rgb(255 255 255 / 72%);
+  --color-bg-light-green: #f1f5ed;
+  --color-bg-light-yellow: rgb(255 255 255 / 62%);
+  --color-text-darkgreen: var(--text-primary);
+  --color-border: rgb(48 71 39 / 9%);
+  --color-green-soft: #e8f0e1;
+  --selection-fill: #e8f0e0;
+  --selection-ink: #3d6d4a;
+  --selection-border: #bad1af;
+  --selection-outline: #47755a;
+  --green: var(--primary);
+  --paper: rgb(255 255 255 / 68%);
+  --soft: #f2f6ee;
+  --muted: var(--text-muted);
+  --line: var(--color-border);
+  --float-shadow: var(--glass-shadow);
+  color: var(--text-primary);
+  font: 400 14px/1.55 -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background:
+    radial-gradient(ellipse at 4% 8%, rgb(190 208 178 / 16%), transparent 45%),
+    radial-gradient(ellipse at 88% 85%, rgb(207 222 196 / 18%), transparent 50%),
+    radial-gradient(ellipse at 65% 0%, rgb(254 255 250 / 94%), transparent 52%), #f0f4ed;
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+#root .app-shell::before,
+#root .app-shell::after { content: none; }
+#root .app-shell :is(h1,h2,h3,h4,strong) { color: var(--text-primary); }
+#root .app-shell :is(.brand,.workspace-title h1,.section-heading h2,.modal-heading h2,.furniture-library legend,.owned-furniture-meta strong,.furniture-section-heading h3) { color: var(--text-primary) !important; }
+#root .app-shell :is(input,select,textarea) { font-variant-numeric: tabular-nums; }
+#root .app-shell :is(button,summary,a,input,select,textarea):focus-visible {
+  outline: 3px solid rgb(77 117 57 / 40%) !important;
+  outline-offset: 3px;
+}
+
+/* Shared frosted material with a bright bevel and a broad, quiet shadow. */
+#root .app-shell .editor-workspace :is(.sidebar,.room-preview,.editor-conversation),
+#root .app-shell .editor-workspace .plan-controls > :is(.generation-bar,.candidate-panel,.identified-requirements),
+#root .app-shell :is(.modal,.room-details-metrics,.furniture-context-menu,.toast) {
+  border: 1px solid var(--glass-border) !important;
+  background: var(--glass) !important;
+  box-shadow: var(--glass-shadow) !important;
+  backdrop-filter: blur(28px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(115%) !important;
+}
+#root .app-shell .editor-workspace :is(.sidebar,.room-preview) { border-radius: 24px !important; }
+#root .app-shell .editor-workspace :is(.editor-conversation,.candidate-panel,.identified-requirements),
+#root .app-shell .editor-workspace .plan-controls > .generation-bar { border-radius: 18px !important; }
+
+/* App chrome. */
+#root .app-shell .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  height: 64px;
+  min-height: 64px;
+  padding: 10px 28px;
+  border-bottom: 1px solid rgb(255 255 255 / 78%);
+  background: rgb(248 252 243 / 76%) !important;
+  box-shadow: 0 1px 0 rgb(45 67 38 / 4%) !important;
+  backdrop-filter: blur(30px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(120%) !important;
+}
+#root .app-shell .app-header .brand { gap: 10px; font-size: 19px; font-weight: 650; letter-spacing: -.6px; }
+#root .app-shell .brand-mark {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgb(255 255 255 / 90%);
+  border-radius: 11px !important;
+  color: #414854;
+  background: linear-gradient(150deg, #fff, #edf3e7) !important;
+  box-shadow: 0 2px 5px rgb(58 80 47 / 7%), inset 0 1px 0 #fff !important;
+}
+#root .app-shell .brand-mark svg { width: 20px; height: 20px; stroke-width: 1.6; }
+#root .app-shell .header-actions { gap: 6px; }
+#root .app-shell .header-actions > .icon-btn { color: #666c76; }
+#root .app-shell .header-actions > .btn { min-height: 36px; }
+#root .app-shell .header-actions > .btn:last-child { margin-left: 4px; }
+#root .app-shell .editor-workspace {
+  max-width: 1800px;
+  padding: 20px 28px 22px;
+  grid-template-columns: 310px minmax(0,1fr);
+  column-gap: 22px;
+  row-gap: 14px;
+  grid-template-rows: 38px minmax(0,1fr);
+  background: transparent !important;
+}
+#root .app-shell .editor-workspace :is(.editor-tools,.planning-panel,.plan-controls,.canvas-header,.sidebar-content) { background: transparent !important; }
+#root .app-shell .editor-workspace .workspace-title h1 {
+  font-size: 20px !important;
+  font-weight: 650;
+  letter-spacing: -.65px;
+  color: #292d34;
+}
+#root .app-shell .editor-workspace .workspace-title { gap: 8px; }
+#root .app-shell .editor-workspace .canvas-header .workspace-title h1,
+#root .app-shell .editor-workspace .editor-tools .sidebar-content .section-heading h2 { color: #292d34 !important; }
+#root .app-shell .room-details .details-trigger { font-size: 11px !important; }
+#root .app-shell .room-details-metrics { border-radius: 18px; }
+#root .app-shell .room-details .details-trigger::after { background: #f5f9ef; border-color: rgb(255 255 255 / 90%); }
+
+/* Controls stay native; the spring animates --press-scale, not layout. */
+#root .app-shell button:not(.context-menu-dismiss) {
+  transform: translate3d(0,var(--control-lift,0px),0) scale(var(--press-scale,1)) !important;
+  translate: none !important;
+  scale: none !important;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease,
+    box-shadow 260ms ease, transform 260ms cubic-bezier(.2,.7,.2,1) !important;
+  -webkit-tap-highlight-color: transparent;
+}
+#root .app-shell :is(.btn,.icon-btn,.text-btn,.add-outline,.canvas-tools button,.preview-option,.room-inside-toggle,.prompt-examples button,.details-trigger) {
+  border: 1px solid rgb(51 75 42 / 8%) !important;
+  border-radius: 11px !important;
+  background: rgb(255 255 255 / 66%) !important;
+  color: #454b55 !important;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 78%), 0 1px 2px rgb(48 71 39 / 3%) !important;
+}
+#root .app-shell .btn { padding: 8px 13px; }
+#root .app-shell .icon-btn { border-color: transparent !important; background: transparent !important; }
+#root .app-shell :is(.btn.primary,.command-box button) {
+  background: linear-gradient(180deg, #547c55, #416b47) !important;
+  color: #fff !important;
+  border-color: rgb(59 104 49 / 20%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 3px 7px -3px rgb(56 98 41 / 26%) !important;
+}
+#root .app-shell :is(.btn.quiet,.text-btn,.sidebar-footer button,.canvas-validation button,.conversation-toggle,.plans-toggle,.requirements-toggle) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+#root .app-shell button:disabled {
+  cursor: default;
+  opacity: .43;
+  --control-lift: 0px;
+}
+#root .app-shell :is(.text-btn.danger,.danger-action,.furniture-delete,.furniture-context-menu button.danger) { color: #bb4b4b !important; }
+#root .app-shell :is(.plans-toggle,.requirements-toggle,.conversation-toggle) { font-size: 12px !important; }
+#root .app-shell :is(.btn,.icon-btn,.text-btn) > svg { stroke-width: 1.7; }
+
+/* Segmented navigation. */
+#root .app-shell .editor-workspace .editor-tools .tabs.tool-rail {
+  padding: 5px;
+  margin-bottom: 12px;
+  gap: 3px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 18px;
+  background: rgb(230 238 222 / 64%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%) !important;
+  backdrop-filter: blur(22px) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+}
+#root .app-shell .editor-workspace .editor-tools .tabs.tool-rail button {
+  min-height: 52px;
+  gap: 3px;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 13px !important;
+  color: #777d88 !important;
+  font-size: 11px !important;
+  font-weight: 500;
+  box-shadow: none !important;
+}
+#root .app-shell .editor-workspace .editor-tools .tabs.tool-rail button.active {
+  background: rgb(255 255 255 / 88%) !important;
+  border-color: rgb(255 255 255 / 95%) !important;
+  color: #1d1d1f !important;
+  box-shadow: 0 2px 6px rgb(40 50 75 / 9%), inset 0 1px 0 #fff !important;
+}
+#root .app-shell .editor-workspace .editor-tools .tabs.tool-rail button svg { width: 18px; height: 18px; stroke-width: 1.6; }
+#root .app-shell .editor-workspace .editor-tools .tool-icon { animation: none; translate: none !important; }
+#root .app-shell .tabs i { background: #e09b62; }
+
+/* Furniture cards. */
+#root .app-shell .editor-workspace .editor-tools .sidebar-content { padding: 16px 15px; }
+#root .app-shell .section-heading h2 { font-size: 16px !important; font-weight: 600; letter-spacing: -.3px; }
+#root .app-shell .section-heading .count { background: #edf2e7; border: 0; color: #8b9099; border-radius: 6px; }
+#root .app-shell .editor-workspace .editor-tools .items-list { gap: 12px; }
+#root .app-shell .items-list .item-card,
+#root .app-shell :is(.candidate-card,.owned-furniture-card,.catalog-grid > button) {
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 94%) !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / 83%), rgb(255 255 255 / 47%)) !important;
+  box-shadow: 0 2px 8px -4px rgb(49 78 39 / 9%), inset 0 1px 0 rgb(255 255 255 / 85%) !important;
+  transition: transform 280ms cubic-bezier(.2,.7,.2,1), box-shadow 280ms ease, background-color 180ms ease !important;
+}
+#root .app-shell .items-list .item-card {
+  padding: 10px;
+  gap: 9px;
+  grid-template-rows: 54px auto;
+  min-height: 134px;
+  border-radius: 16px !important;
+}
+#root .app-shell .items-list .item-card.selected {
+  border-color: rgb(77 117 57 / 28%) !important;
+  background: linear-gradient(145deg, rgb(241 249 233 / 95%), rgb(228 241 215 / 78%)) !important;
+  box-shadow: 0 0 0 1px rgb(77 117 57 / 6%), 0 3px 10px -5px rgb(62 105 47 / 12%) !important;
+}
+#root .app-shell .items-list .item-card .item-symbol {
+  height: 54px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgb(239 245 232 / 62%), rgb(249 252 244 / 45%)) !important;
+}
+#root .app-shell .item-card .item-symbol img { width: 94px; height: 54px; }
+#root .app-shell .item-card-text strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #494e57;
+}
+#root .app-shell .item-card-text small { font-size: 10px; color: #829079; font-variant-numeric: tabular-nums; }
+#root .app-shell .item-card-text small { margin-top:4px; }
+#root .app-shell .editor-workspace .editor-tools .item-card-text strong { font-size:12px !important;line-height:1.5 !important; }
+#root .app-shell .editor-workspace .editor-tools .item-card-text small { font-size:10px !important;line-height:1.45 !important; }
+#root .app-shell .inventory-list > :is(.add-outline,.btn.full) { min-height:34px;margin-top:8px;padding:6px 10px;font-size:11px; }
+#root .app-shell .inventory-list .suggest-box { margin-top:10px;padding:10px; }
+#root .app-shell .item-card > svg { width: 12px; height: 12px; color: #8b95a4; }
+#root .app-shell .editor-workspace .editor-tools .sidebar-footer {
+  min-height: 36px;
+  border-top: 1px solid rgb(51 75 40 / 5%);
+  background: rgb(245 250 237 / 65%) !important;
+  color: #8a8e97;
+  font-size: 11px;
+}
+#root .app-shell .sidebar-footer button { color: #727b8b; }
+#root .app-shell .status-dot { width: 5px; height: 5px; background: #7ea88c; }
+#root .app-shell :is(.inspector-fold,.suggest-box,.furniture-import-entry,.support-inspector-note) {
+  background: rgb(240 248 230 / 68%) !important;
+  border: 1px solid rgb(40 55 80 / 6%) !important;
+  border-radius: 13px !important;
+  color: #707986 !important;
+}
+#root .app-shell .inspector-fold summary { color: #5c6879; }
+#root .app-shell .inspector-fold > summary { color: #7e8999 !important; background: transparent !important; border-color: transparent !important; }
+#root .app-shell .inventory-inspector { border-bottom-color: rgb(51 75 40 / 7%) !important; }
+#root .app-shell :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=color]) {
+  background: rgb(244 249 236 / 82%) !important;
+  border: 1px solid rgb(51 75 40 / 7%) !important;
+  border-radius: 10px !important;
+  color: #414852 !important;
+  box-shadow: inset 0 1px 2px rgb(46 68 37 / 2%) !important;
+}
+#root .app-shell :is(input,select,textarea):enabled:focus { border-color: rgb(77 117 57 / 35%) !important; }
+#root .app-shell .field { color: #75846c; }
+#root .app-shell .toggle-row { min-height: 48px; padding: 8px 0; gap: 16px; }
+#root .app-shell .toggle-row > span { color: #5d695a; font-size: 12px; line-height: 1.55; }
+#root .app-shell .toggle-row .toggle {
+ position:relative;display:block;flex:0 0 46px;width:46px;height:28px;min-width:46px;min-height:28px;
+ padding:0 !important;border:1px solid rgb(94 115 85 / 10%) !important;border-radius:999px !important;
+ background:linear-gradient(180deg,#e3e9dd,#e9eee4) !important;
+ box-shadow:inset 0 1px 2px rgb(54 72 43 / 5%),0 1px 1px rgb(255 255 255 / 70%) !important;
+ transition:background-color 200ms ease,box-shadow 200ms ease !important;
+}
+#root .app-shell .toggle-row .toggle > span {
+ position:absolute;inset:2px auto auto 2px;width:22px;height:22px;margin:0;padding:0 !important;
+ border:1px solid rgb(255 255 255 / 90%);border-radius:50% !important;
+ background:linear-gradient(180deg,#fff,#fafcf7) !important;
+ box-shadow:0 2px 5px rgb(41 63 32 / 16%),0 1px 2px rgb(41 63 32 / 7%) !important;
+ transform:translateX(0);transition:transform 320ms cubic-bezier(.22,1.25,.38,1) !important;
+}
+#root .app-shell .toggle-row .toggle.on {
+ background:linear-gradient(180deg,#729467,#64865a) !important;border-color:rgb(77 112 63 / 12%) !important;
+ box-shadow:inset 0 1px 2px rgb(38 66 24 / 8%),0 1px 1px rgb(255 255 255 / 55%) !important;
+}
+#root .app-shell .toggle-row .toggle.on > span { transform:translateX(18px); }
+#root .app-shell .toggle-row .toggle:disabled { opacity:.45; }
+
+/* Furniture selection opens a full inspector, separate from the card list. */
+#root .app-shell .inventory-layout > [hidden] { display:none !important; }
+#root .app-shell .inspector-navigation { margin-bottom:10px;min-height:28px; }
+#root .app-shell .inspector-navigation .text-btn { padding:4px 0;color:#697a60 !important;gap:3px; }
+#root .app-shell .inspector-navigation > span { font-size:10px;color:#9aa493; }
+#root .app-shell .editor-workspace .editor-tools .inventory-inspector {
+ order:0;padding:0;border:0 !important;min-width:0;
+}
+#root .app-shell .inventory-inspector .inspector-fields {
+ margin:0;padding:0;border:0 !important;background:transparent !important;
+}
+#root .app-shell .inventory-inspector .field { margin-bottom:12px;gap:5px;font-size:11px; }
+#root .app-shell .inventory-inspector .field :is(input,select) { min-height:36px;height:36px;padding:7px 10px; }
+#root .app-shell .inventory-inspector .field-grid { gap:8px; }
+#root .app-shell .inventory-inspector .inspector-actions { margin-top:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px; }
+#root .app-shell .inventory-inspector .inspector-actions .btn { min-height:36px;min-width:0;padding:7px 8px;font-size:11px;gap:5px; }
+#root .app-shell .inventory-inspector > .text-btn.danger { margin-top:14px;padding:5px 0;font-size:11px; }
+#root .app-shell .editor-workspace .editor-tools:has(.inspector-fields),
+#root .app-shell .editor-workspace .editor-tools .sidebar:has(.inspector-fields) {
+ height:auto;min-height:0;max-height:none;
+}
+#root .app-shell .editor-workspace .sidebar-content:has(.inspector-fields) {
+ flex:none;max-height:none;overflow:visible;padding:14px 16px 16px;
+}
+#root .app-shell .editor-workspace:has(.inspector-fields):not(.is-fullscreen) { min-height:calc(100dvh - 64px);height:auto; }
+#root .app-shell .editor-workspace:has(.inspector-fields):not(.is-fullscreen) .planning-panel { min-height:calc(100dvh - 106px); }
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools:has(.inspector-fields) { height:100%; }
+#root .app-shell .editor-workspace.is-fullscreen .sidebar:has(.inspector-fields) { flex:1;min-height:0;overflow:auto; }
+@media(max-width:900px){
+ #root .app-shell .sidebar:has(.inspector-fields) { scroll-margin-top:78px; }
+ #root .app-shell .editor-workspace:has(.inspector-fields):not(.is-fullscreen) .planning-panel { min-height:0; }
+ #root .app-shell .editor-workspace .sidebar-content:has(.inspector-fields) { padding:16px; }
+ #root .app-shell .inventory-inspector .field :is(input,select) { min-height:40px;height:40px; }
+}
+
+/* Room stage: translucent shell around a neutral, transparent WebGL canvas. */
+#root .app-shell .editor-workspace .room-preview { overflow: hidden; }
+#root .app-shell .editor-workspace .room-preview .preview-banner {
+  padding: 12px 20px;
+  border-bottom: 1px solid rgb(51 75 40 / 5%);
+  background: rgb(248 252 241 / 54%) !important;
+}
+#root .app-shell .editor-workspace .preview-banner h2 { font-size: 13px !important; color: #8a909a; font-weight: 500; }
+#root .app-shell .editor-workspace .preview-banner h2 { color: #858c98 !important; }
+#root .app-shell .preview-header-actions .btn { min-height: 32px; font-size: 12px !important; }
+#root .app-shell .editor-workspace .preview-viewport {
+  background: radial-gradient(ellipse at 50% 45%, rgb(253 255 247 / 50%), rgb(227 239 217 / 28%)) !important;
+  border: 0 !important;
+}
+#root .app-shell .scene-canvas { background: transparent !important; }
+#root .app-shell .viewport .view-switch,
+#root .app-shell .viewport :is(.canvas-validation,.selected-label),
+#root .app-shell :is(.room-inside-toggle,.bed-head-marker,.surface-snap-hint) {
+  background: rgb(255 255 255 / 69%) !important;
+  border: 1px solid rgb(255 255 255 / 91%) !important;
+  border-radius: 13px !important;
+  box-shadow: 0 3px 14px -7px rgb(51 76 42 / 19%), inset 0 1px 0 rgb(255 255 255 / 85%) !important;
+  backdrop-filter: blur(18px) saturate(110%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(110%) !important;
+}
+#root .app-shell .viewport .view-switch { padding: 4px; gap: 2px; }
+#root .app-shell .view-switch button { color: #9298a2 !important; border-radius: 9px !important; background: transparent !important; }
+#root .app-shell .view-switch button.active { background: #fff !important; color: #454d59 !important; box-shadow: 0 1px 5px rgb(49 75 39 / 9%) !important; }
+#root .app-shell .viewport .canvas-tools button { width: 38px; height: 38px; background: rgb(255 255 255 / 76%) !important; border-color: rgb(255 255 255 / 85%) !important; color: #727d8e !important; }
+#root .app-shell .selected-label { max-width: min(330px,35%); color: #8a909a !important; font-size: 10px !important; line-height: 1.5; }
+#root .app-shell .canvas-validation { font-size: 11px; color: var(--warning-text); }
+#root .app-shell .canvas-validation.ok { color: #668572; }
+#root .app-shell .canvas-validation button { color: #8a929e !important; }
+#root .app-shell .bed-head-marker { color: #647983; font-size: 11px; }
+#root .app-shell .bed-head-marker span { color: #89929b; }
+#root .app-shell .preview-candidates { border-color: rgb(51 75 40 / 6%) !important; background: rgb(255 255 255 / 30%) !important; }
+#root .app-shell .preview-option[aria-pressed=true] { background: #e8f0e1 !important; color: #426d46 !important; border-color: rgb(77 117 57 / 18%) !important; }
+
+/* Planning and conversation share the same quiet material. */
+#root .app-shell .editor-workspace .plan-controls > .generation-bar {
+  padding: 12px 16px !important;
+  border-inline-start-width: 1px !important;
+  gap: 12px;
+}
+#root .app-shell .generation-copy h3 { color: #727b89 !important; font-size: 12px !important; font-weight: 500; }
+#root .app-shell .sparkle-badge { background: transparent !important; color: #91a187; }
+#root .app-shell .generation-actions .btn { min-height: 36px; font-size: 12px !important; }
+#root .app-shell .generation-actions select { font-size: 12px !important; }
+#root .app-shell .editor-workspace .editor-conversation .conversation { padding: 10px 13px !important; }
+#root .app-shell .editor-workspace .editor-conversation { overflow: hidden; }
+#root .app-shell .conversation-composer { gap: 12px; }
+#root .app-shell .conversation-composer .command-box {
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#root .app-shell .conversation-composer .command-box input {
+  min-height: 36px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  font-size: 12px;
+}
+#root .app-shell .command-box button { border-radius: 50% !important; width: 31px; height: 31px; min-width: 31px; }
+#root .app-shell .command-box button svg { width: 14px; height: 14px; }
+#root .app-shell .conversation .message { border-radius: 13px; background: rgb(234 243 224 / 76%); color: #5f6a79; }
+#root .app-shell .conversation .message.user { background: rgb(219 238 205 / 78%); color: #57724e; }
+#root .app-shell .conversation .message.warning { background: var(--warning-bg); color: var(--warning-text); }
+#root .app-shell .requirement-tag { border-radius: 6px; background: #e7efdf; color: #71856a; }
+#root .app-shell .requirement-tag.required { background: #dfedd5; color: #52714a; }
+#root .app-shell :is(.requirement-check,.validation-hero,.metric-grid > div,.issue) { border-radius: 13px; }
+#root .app-shell .requirement-check.met { background: #e9f2e1; border-color: #e0ebe4; color: #668173; }
+#root .app-shell .requirement-check.unmet { background: #fdf5e9; border-color: #efdfc5; color: #aa8455; }
+
+/* Library and modal details. */
+#root .app-shell .modal-backdrop {
+  background: rgb(49 70 40 / 18%) !important;
+  backdrop-filter: blur(9px) !important;
+  -webkit-backdrop-filter: blur(9px) !important;
+}
+#root .app-shell .modal { border-radius: 26px; }
+#root .app-shell .modal.furniture-library { background: linear-gradient(145deg,rgb(252 254 247 / 94%),rgb(240 247 230 / 89%)) !important; }
+#root .app-shell .furniture-library .modal-heading {
+  background: rgb(247 252 238 / 82%) !important;
+  border-bottom: 1px solid rgb(51 75 40 / 5%);
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+}
+#root .app-shell .modal-heading h2 { font-weight: 600; letter-spacing: -.6px; }
+#root .app-shell .furniture-library :is(.modal-heading h2,.furniture-section-heading h3,legend,.owned-furniture-meta strong) { color: #3b434e !important; }
+#root .app-shell .eyebrow { font-size: 9px; color: #a1a6b1; letter-spacing: 2px; }
+#root .app-shell .furniture-library fieldset { background: rgb(255 255 255 / 35%); border-color: rgb(255 255 255 / 85%); border-radius: 18px; }
+#root .app-shell .furniture-upload-tabs { gap: 4px; padding: 4px; width: fit-content; border-radius: 11px; background: #eaf0e4; }
+#root .app-shell .furniture-upload-tabs button { background: transparent; border: 0; border-radius: 8px; color: #75856b; }
+#root .app-shell .furniture-upload-tabs button.active { background: #fff; color: #38424f; box-shadow: 0 1px 5px rgb(49 75 39 / 7%) !important; }
+#root .app-shell :is(.furniture-service,.furniture-evidence) { background: rgb(237 246 225 / 72%); color: #73859b; border-radius: 12px; border-color: #dfe9d6; }
+#root .app-shell .furniture-angle-select { background: rgb(249 253 241 / 85%); border-color: #ceddc4; border-radius: 13px; color: #8493a5; }
+#root .app-shell .furniture-preview { background: #edf3e7; border-color: rgb(51 75 40 / 5%); border-radius: 13px; }
+#root .app-shell .toast { border-radius: 15px; color: #5b687b; }
+
+@media (hover:hover) and (pointer:fine) {
+  #root .app-shell :is(.items-list .item-card,.candidate-card,.owned-furniture-card,.catalog-grid > button):hover {
+    --control-lift: -3px;
+    transform: translate3d(0,-3px,0) scale(var(--press-scale,1));
+    box-shadow: var(--glass-shadow-hover) !important;
+    border-color: rgb(255 255 255 / 100%) !important;
+  }
+  #root .app-shell :is(.btn,.icon-btn,.text-btn,.canvas-tools button,.room-inside-toggle):hover:not(:disabled) {
+    background: rgb(255 255 255 / 92%) !important;
+    box-shadow: 0 3px 10px -4px rgb(49 75 39 / 13%), inset 0 1px 0 #fff !important;
+  }
+  #root .app-shell :is(.btn.primary,.command-box button):hover:not(:disabled) { background: linear-gradient(180deg,#5b825b,#49744d) !important; }
+  #root .app-shell .editor-workspace .editor-tools .tabs.tool-rail button:not(.active):hover { background: rgb(255 255 255 / 43%) !important; border-color: transparent !important; }
+}
+
+@media (min-width:901px) {
+  #root .app-shell .editor-workspace:not(.is-fullscreen) { height: calc(100dvh - 64px); padding-bottom: 20px; }
+  #root .app-shell .editor-workspace .planning-panel { gap: 14px !important; }
+  #root .app-shell .editor-workspace .plan-controls { gap: 10px; }
+}
+@media (max-width:1100px) and (min-width:901px) {
+  #root .app-shell .editor-workspace { grid-template-columns: 280px minmax(0,1fr); gap: 14px; padding-inline: 18px; }
+}
+@media (max-width:900px) {
+  #root .app-shell .app-header { min-height: 60px; height: auto; padding: 10px 16px; }
+  #root .app-shell .editor-workspace { padding: 18px 16px 24px; grid-template-columns: minmax(0,1fr); gap: 14px; }
+  #root .app-shell .editor-workspace:not(.is-fullscreen) .room-preview { height: clamp(320px,50svh,520px); border-radius: 22px !important; }
+  #root .app-shell .editor-workspace .workspace-title h1 { font-size: 21px !important; }
+  #root .app-shell .editor-workspace .editor-tools { height: 470px; }
+  #root .app-shell .selected-label { top: 62px; right: 12px; max-width: calc(100% - 24px); font-size: 9px !important; }
+  #root .app-shell .editor-workspace .room-preview .preview-banner { padding: 10px 14px; }
+  #root .app-shell .modal { padding: 20px; border-radius: 22px; }
+}
+@media (max-width:520px) {
+  #root .app-shell .app-header { flex-wrap: nowrap !important; min-height: 60px; height: 60px; gap: 8px; padding-inline: 12px; }
+  #root .app-shell .app-header .brand { flex: none; font-size: 17px; gap: 7px; }
+  #root .app-shell .app-header .brand-mark { width: 30px; height: 30px; }
+  #root .app-shell .app-header .header-actions { flex-wrap: nowrap !important; width: auto; margin-left: auto; gap: 3px; }
+  #root .app-shell .header-actions .icon-btn { width: 30px; height: 32px; }
+  #root .app-shell .app-header .header-actions .btn { flex: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0 !important; font-size: 0 !important; gap: 0; }
+  #root .app-shell .header-actions .btn > svg { display: block !important; width: 15px; height: 15px; }
+  #root .app-shell .editor-workspace { padding-inline: 12px; }
+  #root .app-shell .editor-workspace .preview-header-actions .btn { font-size: 11px !important; }
+  #root .app-shell .editor-workspace .plan-controls > .generation-bar { padding: 11px !important; }
+  #root .app-shell .conversation-composer { gap: 4px; }
+  #root .app-shell .conversation-composer .command-box input { font-size: 12px; }
+  #root .app-shell .furniture-library .modal-heading { border-radius: 22px 22px 0 0; }
+}
+#root .app-shell .editor-workspace.is-fullscreen { background: #eef3e9; }
+
+@media (prefers-reduced-motion:reduce) {
+  #root .app-shell *, #root .app-shell *::before, #root .app-shell *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  #root .app-shell button:not(.context-menu-dismiss),
+  #root .app-shell :is(.item-card,.candidate-card,.owned-furniture-card,.catalog-grid > button):hover { transform: none !important; transition: none !important; animation: none !important; }
+}
+@supports not (backdrop-filter:blur(1px)) {
+  #root .app-shell .editor-workspace :is(.sidebar,.room-preview,.editor-conversation),
+  #root .app-shell .editor-workspace .plan-controls > :is(.generation-bar,.candidate-panel,.identified-requirements),
+  #root .app-shell :is(.modal,.room-details-metrics,.furniture-context-menu,.toast) { background: #f2f8ed !important; }
+}

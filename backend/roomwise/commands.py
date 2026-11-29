@@ -299,6 +299,10 @@ def apply_command(scene: dict, text: str, selected_id: str | None = None):
     text = text.strip()
     if selected_id and selected_id not in {i["id"] for i in scene["items"]}:
         return _reply(scene, "clarify", "选中的家具已不存在，请重新选择。")
+    from .room_goal_commands import interpret_room_goal
+    goal_reply = interpret_room_goal(scene, text, selected_id)
+    if goal_reply is not None:
+        return goal_reply
     if re.search(r"撤销|恢复上一|回到上一", text):
         return _reply(scene, "undo", "请求撤销上一版；由客户端恢复本地版本，保存版本仍保持当前服务端基线。")
     if re.search(r"(?:不要|不许|禁止|别)\s*(?:解锁|锁定|旋转|转动|移动|删除|生成|增加|保留|靠窗|靠近窗|面朝|朝向|正对|面向)|不(?:保留|靠窗|锁定|面朝|朝向|正对|面向)", text):
@@ -362,6 +366,14 @@ def apply_command(scene: dict, text: str, selected_id: str | None = None):
     for clause in clauses:
         clause = clause.strip()
         if not clause or (restriction and re.search(r"(?:只|仅)(?:调整|移动|重排|重新布置)", clause)):
+            continue
+        goal_reply = interpret_room_goal(result, clause, selected_id)
+        if goal_reply is not None:
+            if goal_reply["action"] != "generate":
+                return _reply(scene, goal_reply["action"], goal_reply["message"])
+            result = goal_reply["scene"]
+            changes.append({"field": "roomGoal", "label": goal_reply["message"]})
+            request_generate = handled = True
             continue
         wall_exemption = _wall_exemption(clause)
         if wall_exemption:

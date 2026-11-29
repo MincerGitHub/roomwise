@@ -27,6 +27,7 @@ LANGUAGE_ENV_KEYS = {"PROVIDER", "MODEL", "URL", "API_KEY", "RESPONSE_FORMAT", "
 OPERATION_NAMES = Literal[
     "near_wall", "near_window", "face_window", "min_move", "lock", "unlock",
     "keep", "rotate", "move", "generate", "only_adjust", "undo", "bedside", "vanity_seating", "relative_position", "face_item",
+    "clear_center", "clear_door", "center_item",
 ]
 
 
@@ -66,6 +67,12 @@ SYSTEM_PROMPT = """你是家具布局指令翻译器。仅返回满足 JSON sche
 face_window面朝窗户，min_move尽量少移动，lock位置朝向不变，unlock明确解除锁定，keep保留家具，
 rotate相对旋转angle度，move在房间坐标中相对移动dx/dz米，generate生成候选，
 only_adjust只调整itemIds中的家具并锁定其余家具(不自行解锁)，undo单独撤销上一步。
+clear_center让房间中间留出更大的空地，itemIds为空，由约束搜索自动选择需要移动的未锁定家具。
+clear_door让正对房门、与门同宽并贯穿房间的地面通道不摆家具，itemIds为空，必须有房门。
+center_item把一件现有落地实体家具放在房间中心附近，itemIds恰好一个；自动移开挡路的未锁定家具也由此操作完成。
+这三种目标都生成待检查和预览的候选，不能翻译成普通move、不能解锁、不能删除家具。
+例：“你自己决定，总之把中间空间留大一点”对应clear_center；“把床移到房间中间，如果被其他家具挡住就移开它”对应center_item。
+clear_center当前使用程序计算的空地尺寸，不支持在计划里指定长度或面积；如用户明确要求数值尺寸，整次clarify，不要丢弃数值。
 bedside床头柜放床头边：itemIds必须是nightstand类别，targetId必须是真实的床家具ID
 (double_bed/single_bed/kids_bed)，side='left'左侧/'right'右侧/'either'任意侧。
 vanity_seating梳妆椅摆在梳妆镜/梳妆台前：itemIds必须是现有椅子类别，targetId必须是真实的dressing_table家具ID；椅子应面朝桌面。
@@ -80,7 +87,7 @@ itemIds必须是scene中真实ID。单数类别有多件且未明确选择时cla
 targetId用于near_window/face_window时必须是真实窗户ID，用于bedside时必须是真实床ID，用于vanity_seating时必须是真实梳妆台ID，用于relative_position/face_item时必须是另一件真实实体家具ID；
 多窗或多床未指定时clarify。wall只用于near_wall；side只用于bedside；direction只用于relative_position。
 required只用于near_wall/near_window/face_window/bedside/vanity_seating/relative_position/face_item：明确要求为true，尽量/最好/优先为false。
-无关字段用null。generate/undo的itemIds为空，其他操作itemIds至少一个。undo不能与其他操作混用。
+无关字段用null。generate/undo/clear_center/clear_door的itemIds为空，其他操作itemIds至少一个。undo不能与其他操作混用。
 不能把否定要求翻译为肯定要求。only_adjust应在位置偏好操作之前，且不能包含已锁定家具。
 锁定家具只有用户明确同意解锁时才能加入unlock，且unlock必须在移动/旋转/靠墙/靠窗之前。
 不能为了满足位置要求自行解锁；keep不等于lock。未明确要求时不要添加额外操作。
@@ -221,6 +228,8 @@ def _scene_payload(scene, selected_id):
         ) if key in item} for item in scene["items"]],
         "preferences": [{key: preference[key] for key in ("kind", "itemId", "targetId", "wall", "side", "direction", "required") if key in preference}
                         for preference in scene.get("preferences", [])],
+        **({"roomGoals": [{key: goal[key] for key in ("kind", "itemId", "clearance") if key in goal}
+                          for goal in scene["roomGoals"]]} if scene.get("roomGoals") else {}),
         "selectedId": selected_id,
     }
 
@@ -344,14 +353,20 @@ def validate_plan_against_scene(plan: IntentPlan | dict, scene: dict):
         op = operation.model_copy(deep=True)
         if len(set(op.itemIds)) != len(op.itemIds):
             raise ValueError("同一操作重复引用家具。")
-        if op.name in ("generate", "undo"):
+        if op.name in ("generate", "undo", "clear_center", "clear_door"):
             if op.itemIds:
-                raise ValueError("生成和撤销操作不接受家具引用。")
+                raise ValueError("生成、撤销和房间留空操作不接受家具引用。")
         elif not op.itemIds or any(item_id not in items for item_id in op.itemIds):
             raise ValueError("计划引用了不存在或未明确的家具。")
         # The legacy parser consumes text; keep its identifiers as literal tokens.
         if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value) for value in op.itemIds):
             raise ValueError("该家具 ID 暂不能安全转换为文字指令，请使用界面编辑。")
+        if op.name == "clear_door" and not scene["room"].get("door"):
+            raise ValueError("请先设置房门位置。")
+        if op.name == "center_item":
+            if (len(op.itemIds) != 1 or items[op.itemIds[0]]["category"] in {"rug", "wall_tv", "air_conditioner", "laptop"}
+                    or items[op.itemIds[0]].get("supportId")):
+                raise ValueError("居中目标需要一件现有落地实体家具。")
         if op.name in ("near_window", "face_window"):
             if not windows:
                 raise ValueError("房间未设置窗户，请先确认窗户位置。")
@@ -429,7 +444,7 @@ def validate_plan_against_scene(plan: IntentPlan | dict, scene: dict):
                 locked[item_id] = False
             elif op.name == "lock":
                 locked[item_id] = True
-            elif op.name in ("near_wall", "near_window", "face_window", "face_item", "bedside", "vanity_seating", "relative_position", "move", "rotate") and locked[item_id]:
+            elif op.name in ("near_wall", "near_window", "face_window", "face_item", "bedside", "vanity_seating", "relative_position", "move", "rotate", "center_item") and locked[item_id]:
                 raise ValueError("涉及的家具已锁定；请明确解锁后再调整。")
             if op.name in ("near_wall", "near_window", "face_window", "face_item", "bedside", "vanity_seating", "relative_position"):
                 identity = (op.name, item_id)
@@ -531,6 +546,10 @@ def compile_plan(plan: IntentPlan | dict, scene: dict):
     wall_names = {"north": "北", "south": "南", "east": "东", "west": "西"}
     number = lambda value: format(Decimal(str(value)), "f")
     for op in validated.operations:
+        if op.name in ("clear_center", "clear_door", "center_item"):
+            clauses.append({"clear_center": "把中间空间留大一点", "clear_door": "正对门的空间不要有任何家具",
+                            "center_item": f"把{op.itemIds[0] if op.itemIds else ''}移到房间中间"}[op.name])
+            continue
         if op.name == "generate":
             clauses.append("生成布局")
             continue
@@ -591,7 +610,7 @@ def _position_lock_guard(plan: IntentPlan, text: str, scene: dict, selected_id):
         elif op.name == "relative_position" and op.targetId:
             implicitly_locked.add(op.targetId)
     forbidden = {item_id for op in plan.operations if op.name in (
-        "unlock", "move", "rotate", "near_wall", "near_window", "face_window", "face_item", "bedside", "vanity_seating", "relative_position",
+        "unlock", "move", "rotate", "near_wall", "near_window", "face_window", "face_item", "bedside", "vanity_seating", "relative_position", "center_item",
     ) for item_id in op.itemIds}
     for clause in re.split(r"[,，;；。]|同时|然后|但是|不过|但", text):
         if not fixed_phrase.search(clause) or re.search(r"尽量|最好|优先", clause):

@@ -40,7 +40,7 @@ test('canvas stays mounted, clicks open the matching sidebar, and fullscreen kee
  await expect(panel.getByRole('heading',{name:'房间参数'})).toBeVisible();
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await clickAt(page,3.8,2.4);
- await expect(panel.locator('.inspector-fold')).toHaveAttribute('open','');
+ await expect(panel.locator('.inspector-fields')).toBeVisible();
  await expect(panel.getByLabel('名称',{exact:true})).toHaveValue('旧双人床');
  await panel.getByLabel('家具宽',{exact:true}).fill('1.9');
  await expect(panel.getByLabel('家具宽',{exact:true})).toHaveValue('1.9');
@@ -76,6 +76,7 @@ test('candidate sidebar edits stay isolated until Apply',async({page})=>{
  await page.locator('.item-card').first().click();
  await expect(panel.getByLabel('家具宽',{exact:true})).toHaveValue('1.8');
  await page.getByRole('button',{name:'预览方案 1',exact:true}).click();
+ await page.getByRole('button',{name:'家具',exact:true}).click();
  await page.locator('.item-card').first().click();
  await panel.getByLabel('家具宽',{exact:true}).fill('2');
  await expect(page.getByRole('button',{name:'应用此方案'})).toBeEnabled();

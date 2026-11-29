@@ -1089,6 +1089,10 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
     item_ids = {item["id"] for item in scene["items"]}
     def blocked_requirement(check):
         kind = check["kind"]
+        if kind in {"open_center", "clear_door"}:
+            return any(key in locked_ids for key in check.get("blockers", [])) or not check.get("insideRoom", True)
+        if kind == "center_item":
+            return check["itemId"] in locked_ids
         item_id, target_id = check["itemId"], check.get("targetId")
         if kind == "relative_position":
             return item_id in locked_ids or target_id not in item_ids
@@ -1105,6 +1109,10 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
     blocked_requirements = [check for check in original_requirements["unsatisfied"] if blocked_requirement(check)]
     if blocked_requirements:
         diagnostics["message"] = "未找到同时满足明确要求的布局：" + "；".join(check["message"] for check in blocked_requirements)
+        blocking_ids = {item_id for check in blocked_requirements for item_id in check.get("blockers", []) if item_id in locked_ids}
+        if blocking_ids:
+            labels = "、".join(item["label"] for item in scene["items"] if item["id"] in blocking_ids)
+            diagnostics["message"] += f"{labels}已锁定且占用了要求留空的区域，请先明确解锁或调整要求。"
         if any(check["itemId"] in locked_ids for check in blocked_requirements):
             diagnostics["message"] += "相关家具已锁定，请先解锁或调整要求。"
         return {"baseVersion": scene.get("version", 0), "candidates": [], "diagnostics": diagnostics}
@@ -1213,7 +1221,7 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
         fingerprints.add(fingerprint)
         return True
 
-    if mode in ("rules", "hybrid") and not has_spatial_requirements and not has_relative_preferences:
+    if mode in ("rules", "hybrid") and (scene.get("roomGoals") or (not has_spatial_requirements and not has_relative_preferences)):
         diagnostics["functionalTemplates"] = {"attempts": 0, "accepted": 0, "poolAccepted": 0, "poolTarget": pool_limit}
         template_limit = min(24, pool_limit * (4 if _return_candidate_pool else 3))
         for _ in range(min(template_limit + 2, 28)):
@@ -1228,7 +1236,7 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
                     "layoutNetwork": False, "geometricRepair": False, "functionalGroups": True}
                 candidates[-1]["summary"] += "本次按床与床头柜、桌椅等功能组搜索摆放，使用规则模板，未运行布局网络。"
 
-    if mode == "hybrid" and (has_spatial_requirements or has_relative_preferences):
+    if mode == "hybrid" and (has_spatial_requirements or has_relative_preferences or scene.get("roomGoals")):
         # The denoiser was trained on whole bedrooms, without window requests.
         # A local explicit edit must not first perturb unrelated furniture.
         diagnostics["explicitRequirementSearch"] = {"used": True, "layoutNetwork": False,
@@ -1236,7 +1244,7 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
     needs_more_models = (not _candidate_search_full(candidates, requested_count, pool_limit, _return_candidate_pool)
                          if mode == "model" else len(candidates) < requested_count)
     if mode in ("model", "hybrid") and needs_more_models and _available(status) and not (
-            mode == "hybrid" and (has_spatial_requirements or has_relative_preferences)):
+            mode == "hybrid" and (has_spatial_requirements or has_relative_preferences or scene.get("roomGoals"))):
         module = importlib.import_module("roomwise.learning")
         for trial in range(min(pool_limit + 2, 5)):
             if not budget.take():

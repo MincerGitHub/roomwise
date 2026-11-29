@@ -694,6 +694,8 @@ def assert_invariants(original: dict, proposed: dict):
         raise ValueError("布局不得增删或重复家具")
     if original["room"] != proposed["room"]:
         raise ValueError("布局不得修改房间结构")
+    if original.get("roomGoals", []) != proposed.get("roomGoals", []):
+        raise ValueError("布局不得丢弃或修改房间目标")
     for item_id, item in originals.items():
         candidate = proposals[item_id]
         for key in item.keys():

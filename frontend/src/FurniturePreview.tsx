@@ -14,7 +14,7 @@ export default function FurniturePreview({item,onModelLoaded}:{item:Item|null;on
   let renderer:THREE.WebGLRenderer;
   try{renderer=new THREE.WebGLRenderer({antialias:true})}catch{setError('无法显示三维预览。');return}
   setError('');renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));target.appendChild(renderer.domElement);
-  const scene=new THREE.Scene();scene.background=new THREE.Color('#f0f2ec');
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#f4f7f0');
   const objects=new THREE.Group();scene.add(objects);const furniture=new FurnitureObjects(objects,setModels);
   const camera=new THREE.PerspectiveCamera(38,1,.001,1000);const span=Math.max(item.width,item.depth,item.height);
   camera.position.set(span*1.8,item.height*.5+span,span*2);

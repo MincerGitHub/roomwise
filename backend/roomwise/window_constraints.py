@@ -165,6 +165,8 @@ def evaluate_layout_requirements(scene):
                if pref["kind"] == "face_item" else
                evaluate_spatial_preference(items.get(pref["itemId"]), scene["room"], pref))
               for pref in scene.get("preferences", []) if pref["kind"] in EXPLICIT_SPATIAL_KINDS]
+    from .room_goals import evaluate_room_goals
+    checks.extend(evaluate_room_goals(scene))
     unsatisfied = [check for check in checks if check["required"] and not check["satisfied"]]
     return {"satisfied": not unsatisfied, "checks": checks, "unsatisfied": unsatisfied,
             "thresholds": {"maxWindowGapMeters": MAX_WINDOW_GAP,

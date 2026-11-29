@@ -1,33 +1,31 @@
 import {useEffect,useState} from 'react';
-import * as THREE from 'three';
-import {createFurniture,disposeFurniture} from './furnitureMesh';
+import {Box,LoaderCircle,ImageOff} from 'lucide-react';
+import {furnitureThumbnail,thumbnailKey} from './furnitureThumbnail';
 import type {Item} from './types';
+import './furnitureThumbnail.css';
 
-let renderer:THREE.WebGLRenderer|undefined;
-const cache=new Map<string,string>();
-function thumbnail(item:Item) {
- const key=JSON.stringify([item.category,item.width,item.height,item.depth,item.furnitureSnapshot?.parameters]);
- const previous=cache.get(key);if(previous)return previous;
- renderer??=new THREE.WebGLRenderer({antialias:true,alpha:true});
- renderer.setSize(160,120,false);
- const scene=new THREE.Scene(),model=createFurniture(item);
- try {
-  scene.add(model,new THREE.HemisphereLight(0xffffff,0xc6b6a5,2));
-  const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(2,4,3);scene.add(light);
-  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3());
-  const radius=Math.max(.01,bounds.getBoundingSphere(new THREE.Sphere()).radius);
-  const camera=new THREE.OrthographicCamera(-radius*1.34,radius*1.34,radius,-radius,.001,radius*10);
-  camera.position.copy(center).add(new THREE.Vector3(1,.72,1.35).normalize().multiplyScalar(radius*4));camera.lookAt(center);
-  renderer.render(scene,camera);
-  const url=renderer.domElement.toDataURL('image/png');
-  if(cache.size>=128)cache.delete(cache.keys().next().value!);
-  cache.set(key,url);return url;
- } finally {disposeFurniture(model)}
-}
-export default function FurnitureThumb({item}:{item:Item}) {
- const [src,setSrc]=useState('');
+type Thumbnail={key:string;src:string;state:'ready'|'error'};
+
+export default function FurnitureThumb({item}:{item:Item}){
+ const [thumbnail,setThumbnail]=useState<Thumbnail|null>(null);
  const [failedPhoto,setFailedPhoto]=useState('');
- const photo=item.photoUrl&&item.photoUrl!==failedPhoto?item.photoUrl:'';
- useEffect(()=>{if(!photo){try{setSrc(thumbnail(item))}catch{setSrc('')}}},[item,photo]);
- return photo||src?<img src={photo||src} alt="" onError={()=>{if(photo)setFailedPhoto(photo)}}/>:<span aria-hidden="true">{item.label.slice(0,1)}</span>;
+ const photo=!item.assetUrl&&item.photoUrl&&item.photoUrl!==failedPhoto?item.photoUrl:'';
+ const key=thumbnailKey(item);
+ useEffect(()=>{
+  if(photo)return;
+  let cancelled=false;
+  furnitureThumbnail(item).then(src=>{if(!cancelled)setThumbnail({key,src,state:'ready'});})
+   .catch(()=>{if(!cancelled)setThumbnail({key,src:'',state:'error'});});
+  return()=>{cancelled=true;};
+ },[key,photo]);
+ const current=thumbnail?.key===key?thumbnail:null;
+ const source=item.assetUrl?'model':photo?'photo':'template';
+ if(photo||current?.state==='ready')return <img src={photo||current!.src} alt="" data-thumbnail-source={source}
+  data-thumbnail-state="ready" data-model-url={item.assetUrl||undefined} onError={()=>{if(photo)setFailedPhoto(photo);}}/>;
+ const failed=current?.state==='error';
+ const title=failed?'家具缩略图暂不可用':item.assetUrl?'正在加载家具模型缩略图':'正在准备家具缩略图';
+ return <span className={`furniture-thumb-placeholder ${failed?'is-error':'is-loading'}`} aria-hidden="true" title={title}
+  data-thumbnail-source={source} data-thumbnail-state={failed?'error':'loading'} data-model-url={item.assetUrl||undefined}>
+  {failed?<ImageOff size={20}/>:item.assetUrl?<LoaderCircle size={20}/>:<Box size={20}/>}<small>{failed?'预览暂不可用':'加载中'}</small>
+ </span>;
 }

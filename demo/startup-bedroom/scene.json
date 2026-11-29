@@ -27,7 +27,7 @@
   "items": [
     {
       "id": "bed-1",
-      "label": "Hunyuan·蓝灰软包双人床（11-23，估算尺寸）",
+      "label": "Hunyuan·蓝灰软包双人床",
       "category": "double_bed",
       "width": 2.099,
       "depth": 2.1,
@@ -43,7 +43,7 @@
       "furnitureAssetId": "74bc4976d05c4bf7a3b5f6dd4b0082f9",
       "furnitureSnapshot": {
         "version": 1,
-        "label": "Hunyuan·蓝灰软包双人床（11-23，估算尺寸）",
+        "label": "Hunyuan·蓝灰软包双人床",
         "category": "double_bed",
         "width": 2.099,
         "depth": 2.1,
@@ -80,7 +80,7 @@
     },
     {
       "id": "cabinet-1",
-      "label": "Hunyuan·中式花格柜（估算尺寸）",
+      "label": "Hunyuan·中式花格柜",
       "category": "cabinet",
       "width": 1.93,
       "depth": 0.351,
@@ -96,7 +96,7 @@
       "furnitureAssetId": "6df962711fd542ce9f7f9c68cfa5e05f",
       "furnitureSnapshot": {
         "version": 1,
-        "label": "Hunyuan·中式花格柜（估算尺寸）",
+        "label": "Hunyuan·中式花格柜",
         "category": "cabinet",
         "width": 1.93,
         "depth": 0.351,
@@ -133,7 +133,7 @@
     },
     {
       "id": "table-1",
-      "label": "Hunyuan·扭柱圆桌（11-23，估算尺寸）",
+      "label": "Hunyuan·扭柱圆桌",
       "category": "table",
       "width": 1.002,
       "depth": 1.002,
@@ -149,7 +149,7 @@
       "furnitureAssetId": "3bc0ee405307491e92473b0c99a4077f",
       "furnitureSnapshot": {
         "version": 1,
-        "label": "Hunyuan·扭柱圆桌（11-23，估算尺寸）",
+        "label": "Hunyuan·扭柱圆桌",
         "category": "table",
         "width": 1.002,
         "depth": 1.002,
@@ -186,7 +186,7 @@
     },
     {
       "id": "chair-1",
-      "label": "Hunyuan·蓝背办公椅（11-23，估算尺寸）",
+      "label": "Hunyuan·蓝背办公椅",
       "category": "chair",
       "width": 0.541,
       "depth": 0.668,
@@ -202,7 +202,7 @@
       "furnitureAssetId": "7efd1cacb6ae4d7782a282729f3a8ec1",
       "furnitureSnapshot": {
         "version": 1,
-        "label": "Hunyuan·蓝背办公椅（11-23，估算尺寸）",
+        "label": "Hunyuan·蓝背办公椅",
         "category": "chair",
         "width": 0.541,
         "depth": 0.668,
@@ -239,7 +239,7 @@
     },
     {
       "id": "lamp-1",
-      "label": "Hunyuan·白罩落地灯（11-23，估算尺寸）",
+      "label": "Hunyuan·白罩落地灯",
       "category": "floor_lamp",
       "width": 0.641,
       "depth": 0.445,
@@ -255,7 +255,7 @@
       "furnitureAssetId": "20f514e186b642a5957fbb8a3ca72c67",
       "furnitureSnapshot": {
         "version": 1,
-        "label": "Hunyuan·白罩落地灯（11-23，估算尺寸）",
+        "label": "Hunyuan·白罩落地灯",
         "category": "floor_lamp",
         "width": 0.705,
         "depth": 0.489,
@@ -292,7 +292,7 @@
     },
     {
       "id": "ac-1",
-      "label": "Hunyuan·白色壁挂空调（11-25，估算尺寸）",
+      "label": "Hunyuan·白色壁挂空调",
       "category": "air_conditioner",
       "width": 0.9,
       "depth": 0.2,
@@ -309,7 +309,7 @@
       "furnitureAssetId": "77eadd6878c1429e8c18d385ad11473c",
       "furnitureSnapshot": {
         "version": 2,
-        "label": "Hunyuan·白色壁挂空调（11-25，估算尺寸）",
+        "label": "Hunyuan·白色壁挂空调",
         "category": "air_conditioner",
         "width": 0.9,
         "depth": 0.2,

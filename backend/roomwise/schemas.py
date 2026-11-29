@@ -217,6 +217,18 @@ class Preference(DataModel):
         return self
 
 
+class RoomGoal(DataModel):
+    kind: Literal["open_center", "clear_door", "center_item"]
+    itemId: str | None = Field(default=None, min_length=1, max_length=100, exclude_if=lambda value: value is None)
+    clearance: float = Field(default=1.0, ge=.3, le=10)
+
+    @model_validator(mode="after")
+    def target_matches_goal(self):
+        if (self.kind == "center_item") != bool(self.itemId):
+            raise ValueError("只有家具居中目标需要指定家具")
+        return self
+
+
 class Scene(DataModel):
     id: str = Field(default="scene", min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
     name: str = Field(default="我的房间", min_length=1, max_length=120)
@@ -224,12 +236,22 @@ class Scene(DataModel):
     room: Room
     items: list[Item] = Field(default_factory=list, max_length=60)
     preferences: list[Preference] = Field(default_factory=list, max_length=100)
+    roomGoals: list[RoomGoal] = Field(default_factory=list, max_length=10, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def unique_items_and_valid_preferences(self):
         ids = {i.id for i in self.items}
         if len(ids) != len(self.items):
             raise ValueError("家具 id 必须唯一")
+        if len({goal.kind for goal in self.roomGoals}) != len(self.roomGoals):
+            raise ValueError("同一种房间目标只能设置一次")
+        for goal in self.roomGoals:
+            if goal.kind == "center_item":
+                item = next((item for item in self.items if item.id == goal.itemId), None)
+                if item is None or item.category in {"rug", "wall_tv", "air_conditioner", "laptop"} or item.supportId:
+                    raise ValueError("居中目标需要现有的落地实体家具")
+            if goal.kind == "clear_door" and self.room.door is None:
+                raise ValueError("门前通道要求需要先设置房门")
         relative_subjects = set()
         relative_targets = set()
         facing_subjects = set()

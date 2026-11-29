@@ -7,8 +7,12 @@ const walls=[['south','前墙'],['north','后墙'],['west','左墙'],['east','�
 
 export function resizeRoom(room:Room,size:Pick<Room,'width'|'depth'|'height'>):Room{
  const resized=size.width!==room.width||size.depth!==room.depth;
- const polygon=resized&&room.polygon?room.polygon.map(([x,z])=>[x*size.width/room.width,z*size.depth/room.depth]):room.polygon;
- return {...room,...size,polygon};
+ const sx=size.width/room.width,sz=size.depth/room.depth;
+ const polygon=resized&&room.polygon?room.polygon.map(([x,z])=>[x*sx,z*sz]):room.polygon;
+ const wallSegments=room.wallSegments?.map(w=>({...w,x1:w.x1*sx,x2:w.x2*sx,z1:w.z1*sz,z2:w.z2*sz,thickness:w.thickness*(Math.abs(w.x2-w.x1)>=Math.abs(w.z2-w.z1)?sz:sx),height:size.height}));
+ const openings=room.openings?.map(o=>{const wall=room.wallSegments?.find(w=>w.id===o.wallId);const scale=wall&&Math.abs(wall.x2-wall.x1)<Math.abs(wall.z2-wall.z1)?sz:sx;return {...o,offset:o.offset*scale,width:o.width*scale}});
+ const spaces=room.spaces?.map(space=>({...space,polygon:space.polygon.map(([x,z])=>[x*sx,z*sz])}));
+ return {...room,...size,polygon,wallSegments,openings,spaces};
 }
 
 export default function RoomParameterEditor({room,onSave,onClose}:{room:Room;onSave:(room:Room)=>Promise<boolean>;onClose:()=>void}){

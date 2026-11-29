@@ -45,6 +45,39 @@ class Window(DataModel):
     height: float | None = Field(default=None, gt=0.1, le=20, exclude_if=lambda value: value is None)
 
 
+class WallSegment(DataModel):
+    id: str
+    x1: float
+    z1: float
+    x2: float
+    z2: float
+    thickness: float = Field(default=0.12, gt=0.03, le=1)
+    height: float = Field(default=2.7, gt=0.5, le=20)
+
+
+class FloorOpening(DataModel):
+    id: str
+    kind: Literal["door", "window"]
+    wallId: str
+    offset: float = Field(ge=0)
+    width: float = Field(gt=0)
+    sillHeight: float = Field(ge=0)
+    height: float = Field(gt=0)
+
+
+class FloorSpace(DataModel):
+    id: str
+    name: str
+    polygon: list[list[float]]
+
+
+class FloorplanMeasurements(DataModel):
+    width: float | None = None
+    depth: float | None = None
+    height: float | None = None
+    wallThickness: float | None = None
+
+
 class Room(DataModel):
     width: float = Field(default=5.2, gt=0.5, le=100)
     depth: float = Field(default=4.2, gt=0.5, le=100)
@@ -53,6 +86,10 @@ class Room(DataModel):
     referenceImageUrl: str | None = Field(default=None, max_length=500)
     door: Door | None = Field(default_factory=Door)
     windows: list[Window] = Field(default_factory=list, max_length=20)
+    wallSegments: list[WallSegment] = Field(default_factory=list, max_length=500)
+    openings: list[FloorOpening] = Field(default_factory=list, max_length=200)
+    spaces: list[FloorSpace] = Field(default_factory=list, max_length=100)
+    measurements: FloorplanMeasurements | None = None
 
     @field_validator("referenceImageUrl")
     @classmethod
@@ -229,6 +266,22 @@ class RoomGoal(DataModel):
         return self
 
 
+class HouseRoom(DataModel):
+    id: str
+    name: str
+    originX: float
+    originZ: float
+    room: Room
+    items: list[Item] = Field(default_factory=list, max_length=60)
+    preferences: list[Preference] = Field(default_factory=list, max_length=100)
+    roomGoals: list[RoomGoal] = Field(default_factory=list, max_length=10, exclude_if=lambda value: not value)
+
+
+class House(DataModel):
+    structure: Room
+    rooms: list[HouseRoom] = Field(default_factory=list, max_length=100)
+
+
 class Scene(DataModel):
     id: str = Field(default="scene", min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
     name: str = Field(default="我的房间", min_length=1, max_length=120)
@@ -237,6 +290,8 @@ class Scene(DataModel):
     items: list[Item] = Field(default_factory=list, max_length=60)
     preferences: list[Preference] = Field(default_factory=list, max_length=100)
     roomGoals: list[RoomGoal] = Field(default_factory=list, max_length=10, exclude_if=lambda value: not value)
+    house: House | None = None
+    activeRoomId: str | None = None
 
     @model_validator(mode="after")
     def unique_items_and_valid_preferences(self):

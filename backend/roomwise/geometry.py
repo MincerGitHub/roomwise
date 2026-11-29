@@ -213,6 +213,28 @@ def cabinet_door_clearance_conflicts(item: dict, other: dict) -> bool:
 
 
 def door_zone(room: dict):
+    walls = {wall["id"]: wall for wall in room.get("wallSegments", [])}
+    openings = [opening for opening in room.get("openings", [])
+                if opening["kind"] == "door" and opening["wallId"] in walls]
+    if openings:
+        shell = room_polygon(room)
+        zones = []
+        for opening in openings:
+            wall = walls[opening["wallId"]]
+            dx, dz = wall["x2"] - wall["x1"], wall["z2"] - wall["z1"]
+            length = math.hypot(dx, dz)
+            if not length:
+                continue
+            ux, uz = dx / length, dz / length
+            x = wall["x1"] + ux * opening["offset"]
+            z = wall["z1"] + uz * opening["offset"]
+            ex, ez = x + ux * opening["width"], z + uz * opening["width"]
+            nx, nz = -uz * .9, ux * .9
+            zone = Polygon([(x + nx, z + nz), (ex + nx, ez + nz),
+                            (ex - nx, ez - nz), (x - nx, z - nz)]).intersection(shell)
+            zones.append(zone)
+        if zones:
+            return unary_union(zones)
     door = room.get("door")
     if not door:
         return None

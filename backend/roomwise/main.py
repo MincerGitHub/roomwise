@@ -18,7 +18,7 @@ from .command_service import interpret_command
 from .intent_planner import language_status
 from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
-from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest
+from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room
 from .storage import SceneStore, VersionConflict, runtime_directory
 from .furniture_api import router as furniture_router, close_service as close_furniture_service
 
@@ -202,6 +202,36 @@ async def upload_asset(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=f"资产校验失败：{str(exc)[:120]}") from exc
     return {"url": f"/uploads/assets/{destination.name}", "name": Path(file.filename or destination.name).name, "type": "model" if suffix in (".glb", ".gltf") else "image"}
 
+
+@app.post("/floorplan/analyze")
+async def analyze_floorplan(file: UploadFile = File(...)):
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise HTTPException(status_code=415, detail="户型图仅接受 JPG、PNG、WebP")
+    directory = UPLOADS / "floorplans"
+    directory.mkdir(exist_ok=True)
+    destination = directory / f"{uuid.uuid4().hex}{suffix}"
+    await _save_upload(file, destination, 20 * 1024 * 1024)
+    try:
+        from .floorplan import cubicasa_floorplan, make_house
+        parsed = await run_in_threadpool(cubicasa_floorplan, destination)
+        house = make_house(parsed)
+        if not house["rooms"]:
+            raise ValueError("没有找到闭合房间轮廓")
+        room = Room.model_validate(house["rooms"][0]["room"])
+    except Exception as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"户型图解析失败：{str(exc)[:120]}") from exc
+    return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(), "house": house, "activeRoomId": house["rooms"][0]["id"], "source": "cubicasa5k"}
+
+
+@app.post("/floorplan/rooms")
+def floorplan_rooms(room: Room):
+    from .floorplan import make_house, reconcile_spaces
+    try:
+        return make_house(reconcile_spaces(room.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/video/analyze")
 async def analyze_video(file: UploadFile = File(...)):

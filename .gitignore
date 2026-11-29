@@ -71,6 +71,7 @@ artifacts/models/*.pth
 artifacts/models/*.ckpt
 artifacts/models/*.safetensors
 artifacts/models/*.bin
+artifacts/models/cubicasa_model.pkl
 !artifacts/models/layout_denoiser.pt
 artifacts/detectors/*.onnx
 artifacts/detectors/*.engine

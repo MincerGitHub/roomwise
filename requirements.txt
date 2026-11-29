@@ -35,6 +35,8 @@ Pygments==2.21.0
 pytest==9.1.1
 python-multipart==0.0.32
 scikit-learn==1.9.1
+scikit-image==0.26.0
+rapidocr-onnxruntime==1.2.3
 scipy==1.18.1
 setuptools==78.1.0
 shapely==2.2.0

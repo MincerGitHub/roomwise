@@ -1,0 +1,14 @@
+.floorplan-edit-button { position: fixed; right: 20px; bottom: 20px; z-index: 30; }
+.house-room-selector { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 24px; background: #fff; }
+.house-room-selector button[aria-pressed="true"] { background: #d6ebe0; border-color: #56836b; }
+.floorplan-editor { width: min(1000px, 94vw) !important; max-width: none !important; max-height: 90vh; overflow: auto; }
+.floorplan-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.floorplan-toolbar button[aria-pressed="true"] { background: #d6ebe0; border-color: #56836b; }
+.floorplan-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; }
+.floorplan-editor-body svg { width: 100%; height: min(60vh, 600px); border: 1px solid #cdd7d0; background: #f7f8f5; touch-action: none; }
+.floorplan-editor-body svg line { cursor: pointer; }
+.floorplan-editor-details { display: grid; align-content: start; gap: 10px; }
+.floorplan-editor-details img { width: 100%; max-height: 220px; object-fit: contain; }
+.floorplan-wall-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+@media (max-width: 680px) { .floorplan-editor-body { grid-template-columns: 1fr; } .floorplan-editor-body svg { height: 40vh; } .floorplan-editor-details img { max-height: 120px; } }
+@media (max-width: 680px) { .floorplan-wall-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

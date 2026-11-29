@@ -1,0 +1,349 @@
+{
+  "id": "generated-bedroom-demo",
+  "name": "生成家具示例卧室",
+  "version": 0,
+  "room": {
+    "width": 5.2,
+    "depth": 4.2,
+    "height": 2.7,
+    "polygon": null,
+    "referenceImageUrl": null,
+    "door": {
+      "wall": "south",
+      "offset": 0.45,
+      "width": 0.9,
+      "clearance": 0.9
+    },
+    "windows": [
+      {
+        "id": "window-1",
+        "wall": "north",
+        "offset": 2.15,
+        "width": 1.8,
+        "sillHeight": 1.25
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": "bed-1",
+      "label": "Hunyuan·蓝灰软包双人床（11-23，估算尺寸）",
+      "category": "double_bed",
+      "width": 2.099,
+      "depth": 2.1,
+      "height": 0.99,
+      "x": 3.78,
+      "z": 2.95,
+      "rotation": 180.0,
+      "locked": false,
+      "keep": false,
+      "source": "brought",
+      "assetUrl": "/uploads/assets/53b1684b11f64b0ba8342b9160783807.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "74bc4976d05c4bf7a3b5f6dd4b0082f9",
+      "furnitureSnapshot": {
+        "version": 1,
+        "label": "Hunyuan·蓝灰软包双人床（11-23，估算尺寸）",
+        "category": "double_bed",
+        "width": 2.099,
+        "depth": 2.1,
+        "height": 0.99,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "fabric",
+          "hasBack": null,
+          "hasArms": null,
+          "hasLegs": null,
+          "drawerCount": null,
+          "doorCount": null,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "negative_z",
+        "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261123",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    },
+    {
+      "id": "cabinet-1",
+      "label": "Hunyuan·中式花格柜（估算尺寸）",
+      "category": "cabinet",
+      "width": 1.93,
+      "depth": 0.351,
+      "height": 1.6,
+      "x": 1.15,
+      "z": 3.9,
+      "rotation": 180.0,
+      "locked": true,
+      "keep": false,
+      "source": "existing",
+      "assetUrl": "/uploads/assets/2c24784b85fb4fc6962fc05edd77b3e4.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "6df962711fd542ce9f7f9c68cfa5e05f",
+      "furnitureSnapshot": {
+        "version": 1,
+        "label": "Hunyuan·中式花格柜（估算尺寸）",
+        "category": "cabinet",
+        "width": 1.93,
+        "depth": 0.351,
+        "height": 1.6,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "wood",
+          "hasBack": null,
+          "hasArms": null,
+          "hasLegs": null,
+          "drawerCount": null,
+          "doorCount": 4,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "positive_z",
+        "subtype": "Hunyuan Release生成模型；比例估算；非实测",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261122",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    },
+    {
+      "id": "table-1",
+      "label": "Hunyuan·扭柱圆桌（11-23，估算尺寸）",
+      "category": "table",
+      "width": 1.002,
+      "depth": 1.002,
+      "height": 0.75,
+      "x": 1.5,
+      "z": 1.45,
+      "rotation": 0.0,
+      "locked": false,
+      "keep": false,
+      "source": "brought",
+      "assetUrl": "/uploads/assets/87af00f3c3c94dc08b2dbfd796c408ea.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "3bc0ee405307491e92473b0c99a4077f",
+      "furnitureSnapshot": {
+        "version": 1,
+        "label": "Hunyuan·扭柱圆桌（11-23，估算尺寸）",
+        "category": "table",
+        "width": 1.002,
+        "depth": 1.002,
+        "height": 0.75,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "wood",
+          "hasBack": null,
+          "hasArms": null,
+          "hasLegs": null,
+          "drawerCount": null,
+          "doorCount": null,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "positive_z",
+        "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261123",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    },
+    {
+      "id": "chair-1",
+      "label": "Hunyuan·蓝背办公椅（11-23，估算尺寸）",
+      "category": "chair",
+      "width": 0.541,
+      "depth": 0.668,
+      "height": 0.9,
+      "x": 1.5,
+      "z": 2.435,
+      "rotation": 180.0,
+      "locked": false,
+      "keep": false,
+      "source": "brought",
+      "assetUrl": "/uploads/assets/6a81c1600aef49bc9e2d37bbdb38aabd.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "7efd1cacb6ae4d7782a282729f3a8ec1",
+      "furnitureSnapshot": {
+        "version": 1,
+        "label": "Hunyuan·蓝背办公椅（11-23，估算尺寸）",
+        "category": "chair",
+        "width": 0.541,
+        "depth": 0.668,
+        "height": 0.9,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "mixed",
+          "hasBack": true,
+          "hasArms": true,
+          "hasLegs": true,
+          "drawerCount": null,
+          "doorCount": null,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "positive_z",
+        "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261123",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    },
+    {
+      "id": "lamp-1",
+      "label": "Hunyuan·白罩落地灯（11-23，估算尺寸）",
+      "category": "floor_lamp",
+      "width": 0.641,
+      "depth": 0.445,
+      "height": 1.5,
+      "x": 4.65,
+      "z": 0.55,
+      "rotation": 0.0,
+      "locked": false,
+      "keep": false,
+      "source": "brought",
+      "assetUrl": "/uploads/assets/502593967dad4965ad932c1a81cc2b9b.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "20f514e186b642a5957fbb8a3ca72c67",
+      "furnitureSnapshot": {
+        "version": 1,
+        "label": "Hunyuan·白罩落地灯（11-23，估算尺寸）",
+        "category": "floor_lamp",
+        "width": 0.705,
+        "depth": 0.489,
+        "height": 1.65,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "mixed",
+          "hasBack": null,
+          "hasArms": null,
+          "hasLegs": null,
+          "drawerCount": null,
+          "doorCount": null,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "positive_z",
+        "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261123",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    },
+    {
+      "id": "ac-1",
+      "label": "Hunyuan·白色壁挂空调（11-25，估算尺寸）",
+      "category": "air_conditioner",
+      "width": 0.9,
+      "depth": 0.2,
+      "height": 0.3,
+      "x": 0.12,
+      "z": 2.4,
+      "y": 2.2,
+      "rotation": 90.0,
+      "locked": false,
+      "keep": false,
+      "source": "brought",
+      "assetUrl": "/uploads/assets/3fd954052e9f445183a451c5126291cd.glb",
+      "photoUrl": null,
+      "furnitureAssetId": "77eadd6878c1429e8c18d385ad11473c",
+      "furnitureSnapshot": {
+        "version": 2,
+        "label": "Hunyuan·白色壁挂空调（11-25，估算尺寸）",
+        "category": "air_conditioner",
+        "width": 0.9,
+        "depth": 0.2,
+        "height": 0.3,
+        "dimensionsConfirmed": true,
+        "parameters": {
+          "primaryColor": null,
+          "secondaryColor": null,
+          "material": "mixed",
+          "hasBack": null,
+          "hasArms": null,
+          "hasLegs": null,
+          "drawerCount": null,
+          "doorCount": null,
+          "shelfCount": null,
+          "seatCount": null,
+          "seatHeightRatio": null
+        },
+        "dimensionSources": {
+          "width": "user",
+          "depth": "user",
+          "height": "user"
+        },
+        "photoUrls": [],
+        "frontDirection": "positive_z",
+        "subtype": "Hunyuan生成模型；高30cm、厚20cm按用户指定；宽度为比例估算",
+        "styleTags": [
+          "Hunyuan新版",
+          "Release-20261125",
+          "估算尺寸",
+          "非实测"
+        ]
+      }
+    }
+  ],
+  "preferences": []
+}

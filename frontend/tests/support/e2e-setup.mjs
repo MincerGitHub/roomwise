@@ -96,7 +96,7 @@ export default async function globalSetup(){
   const virtualPython=path.join(appRoot,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
   const python=process.env.ROOMWISE_E2E_PYTHON||(existsSync(virtualPython)?virtualPython:process.platform==='win32'?'python':'python3');
   const backend=start(python,['-m','uvicorn','roomwise.main:app','--app-dir',path.join(appRoot,'backend'),'--host','127.0.0.1','--port',String(backendPort)],{
-   cwd:appRoot,env:{...process.env,PYTHONUNBUFFERED:'1',ROOMWISE_RUNTIME_DIR:runtime,ROOMWISE_LANGUAGE_PROVIDER:'disabled',ROOMWISE_LANGUAGE_CONFIG:path.join(runtime,'language.local.json'),ROOMWISE_LANGUAGE_ENV_FILE:path.join(runtime,'.env.language'),ROOMWISE_VISION_PROVIDER:'disabled',ROOMWISE_VISION_ENV_FILE:path.join(runtime,'.env.vision')},
+   cwd:appRoot,env:{...process.env,PYTHONUNBUFFERED:'1',ROOMWISE_RUNTIME_DIR:runtime,ROOMWISE_STARTUP_PRESET:process.env.ROOMWISE_E2E_STARTUP_PRESET||'basic',ROOMWISE_LANGUAGE_PROVIDER:'disabled',ROOMWISE_LANGUAGE_CONFIG:path.join(runtime,'language.local.json'),ROOMWISE_LANGUAGE_ENV_FILE:path.join(runtime,'.env.language'),ROOMWISE_VISION_PROVIDER:'disabled',ROOMWISE_VISION_ENV_FILE:path.join(runtime,'.env.vision')},
   });
   servers.push(backend);await ready(`${backendUrl}/api/health`,backend,()=>interrupted);
   if(interrupted)throw new Error('Isolated test startup was interrupted.');

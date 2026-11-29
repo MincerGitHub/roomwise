@@ -27,4 +27,6 @@
 
 本地演示使用的上传视频、照片、户型和保存场景不随源码包自动分发。若加入真实用户素材，单独取得使用与展示授权。
 
+`demo/startup-bedroom` 是项目明确纳入共享的六个 Hunyuan 生成 GLB 展示副本，来源为本项目已有 Hunyuan Release。它们随统一首页配置分发，不包含生成输入照片、用户保存数据库或受限的 Low Poly Furniture Pack 模型；清单及校验值见目录内 `manifest.json`。生成资产不作为团队训练的模型权重，展示尺寸属于估算值，来源与应用代码许可分开记录。
+
 `runtime/language.local.json`、API密钥及进程环境不是源码或参赛素材，不打包、截图或公开。自动回归显式禁用语言提供方并使用隔离后端8766，避免调用生产8765上已配置的计费接口。`artifacts/interaction_checks/deepseek_live_commands.json` 记录的是自制场景三次实际响应；修复后未追加真实调用，不能将模拟回归作为模型覆盖率。

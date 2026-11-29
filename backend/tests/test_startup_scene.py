@@ -2,10 +2,16 @@ from copy import deepcopy
 import json
 
 from fastapi.testclient import TestClient
+import pytest
 
 from roomwise.catalog import demo_scene
 from roomwise.main import app
 from roomwise.startup_scene import startup_scene
+
+
+@pytest.fixture(autouse=True)
+def local_preset_mode(monkeypatch):
+    monkeypatch.setenv("ROOMWISE_STARTUP_PRESET", "local")
 
 
 def preset(tmp_path):

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset": "generated-bedroom-demo",
+  "assets": [
+    {
+      "itemId": "bed-1",
+      "file": "53b1684b11f64b0ba8342b9160783807.glb",
+      "bytes": 3103528,
+      "sha256": "c41cef788fde7e1f12cc0d025f87645674aee545e9e4968140e688a5f155433e"
+    },
+    {
+      "itemId": "cabinet-1",
+      "file": "2c24784b85fb4fc6962fc05edd77b3e4.glb",
+      "bytes": 4115760,
+      "sha256": "4d27f689e075efbc3212e28359dda286ba58f78fc3525363e2ed686e8f841a20"
+    },
+    {
+      "itemId": "table-1",
+      "file": "87af00f3c3c94dc08b2dbfd796c408ea.glb",
+      "bytes": 2837640,
+      "sha256": "27742d8ee629b677e90ae647449ce0387dd96be77c27db85feb6d0da4be982bc"
+    },
+    {
+      "itemId": "chair-1",
+      "file": "6a81c1600aef49bc9e2d37bbdb38aabd.glb",
+      "bytes": 3396460,
+      "sha256": "f3074b9cefab2760a946b8f70b58973e17cd09bdf97d020171718782509437e3"
+    },
+    {
+      "itemId": "lamp-1",
+      "file": "502593967dad4965ad932c1a81cc2b9b.glb",
+      "bytes": 2996740,
+      "sha256": "d0942579d82e43983cdaaa03c68750ac90d7f6174b177d34088698c22f6088cb"
+    },
+    {
+      "itemId": "ac-1",
+      "file": "3fd954052e9f445183a451c5126291cd.glb",
+      "bytes": 3274800,
+      "sha256": "f56ccbb37c289e2474abdb435a27f2517e2fb52866b40ec49164fd25c8f4578c"
+    }
+  ]
+}

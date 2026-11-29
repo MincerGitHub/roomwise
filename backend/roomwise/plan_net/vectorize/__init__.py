@@ -1,0 +1,1 @@
+"""FloorPlanNet vector geometry."""

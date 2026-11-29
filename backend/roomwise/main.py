@@ -18,7 +18,7 @@ from .command_service import interpret_command
 from .intent_planner import language_status
 from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
-from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room
+from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate
 from .storage import SceneStore, VersionConflict, runtime_directory
 from .furniture_api import router as furniture_router, close_service as close_furniture_service
 
@@ -213,23 +213,35 @@ async def analyze_floorplan(file: UploadFile = File(...)):
     destination = directory / f"{uuid.uuid4().hex}{suffix}"
     await _save_upload(file, destination, 20 * 1024 * 1024)
     try:
-        from .floorplan import cubicasa_floorplan, make_house
-        parsed = await run_in_threadpool(cubicasa_floorplan, destination)
+        from .floorplan import floorplan, make_house
+        parsed = await run_in_threadpool(floorplan, destination)
         house = make_house(parsed)
         if not house["rooms"]:
             raise ValueError("没有找到闭合房间轮廓")
-        room = Room.model_validate(house["rooms"][0]["room"])
+        primary = next((entry for entry in house["rooms"] if entry["name"] == "客餐厅"), None)
+        primary = primary or max(house["rooms"], key=lambda entry: entry["room"]["width"] * entry["room"]["depth"])
+        room = Room.model_validate(primary["room"])
     except Exception as exc:
         destination.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"户型图解析失败：{str(exc)[:120]}") from exc
-    return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(), "house": house, "activeRoomId": house["rooms"][0]["id"], "source": "cubicasa5k"}
+    return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(),
+            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "floorplannet-lite")}
 
 
 @app.post("/floorplan/rooms")
-def floorplan_rooms(room: Room):
+def floorplan_rooms(update: FloorplanUpdate):
     from .floorplan import make_house, reconcile_spaces
     try:
-        return make_house(reconcile_spaces(room.model_dump()))
+        room = update.room.model_dump()
+        original = update.original.model_dump()
+        old_walls = {w["id"]: w for w in original["wallSegments"]}
+        same_ids = set(old_walls) == {w["id"] for w in room["wallSegments"]}
+        sx, sz = room["width"] / original["width"], room["depth"] / original["depth"]
+        scaled = same_ids and all(
+            abs(new[key] - old_walls[new["id"]][key] * (sx if key in ("x1", "x2") else sz if key in ("z1", "z2") else 1)) < .015
+            for new in room["wallSegments"] for key in ("x1", "z1", "x2", "z2")
+        )
+        return make_house(room if scaled else reconcile_spaces(room))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

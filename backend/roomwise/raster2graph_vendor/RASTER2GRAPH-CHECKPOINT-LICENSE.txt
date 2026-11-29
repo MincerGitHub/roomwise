@@ -1,0 +1,13 @@
+Raster2Seq pretrained checkpoint notice
+
+Checkpoint: raster2graph-512 (Raster2Graph-512)
+Creators: Hao Phung and Hadar Averbuch-Elor
+Source: https://huggingface.co/haopt/Raster2Seq
+Paper: https://arxiv.org/abs/2602.09016
+
+The checkpoint is licensed under Creative Commons Attribution-NonCommercial 4.0
+International (CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
+It is restricted to non-commercial use under the supplied grant. Retain this
+attribution and license notice when sharing the weights or adaptations.
+The Raster2Seq source code is MIT-licensed; the Detectron2 source subset is
+Apache-2.0-licensed. This file applies to the pretrained checkpoint only.

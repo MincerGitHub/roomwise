@@ -1,0 +1,21 @@
+{
+  "name": "Roomwise floor plan parser",
+  "room_geometry": {
+    "model": "Raster2Seq Raster2Graph-512",
+    "training_data": "Raster2Graph",
+    "reported_room_f1": 98.1,
+    "weight_size_bytes": 1130134240,
+    "license": "CC BY-NC 4.0",
+    "source": "https://huggingface.co/haopt/Raster2Seq"
+  },
+  "wall_and_opening_geometry": {
+    "model": "FloorPlanNet-lite",
+    "training_data": "procedurally generated plans",
+    "license": "MIT"
+  },
+  "postprocessing": [
+    "OCR room labels and dimension calibration",
+    "wall-line vectorization",
+    "room polygon matching and geometry fusion"
+  ]
+}

@@ -76,12 +76,14 @@ class FloorplanMeasurements(DataModel):
     depth: float | None = None
     height: float | None = None
     wallThickness: float | None = None
+    dimensionEvidence: list[dict] = Field(default_factory=list, max_length=100)
 
 
 class Room(DataModel):
     width: float = Field(default=5.2, gt=0.5, le=100)
     depth: float = Field(default=4.2, gt=0.5, le=100)
     height: float = Field(default=2.7, gt=0.5, le=20)
+    source: str | None = Field(default=None, max_length=100)
     polygon: list[list[float]] | None = None
     referenceImageUrl: str | None = Field(default=None, max_length=500)
     door: Door | None = Field(default_factory=Door)
@@ -121,6 +123,11 @@ class Room(DataModel):
             if not poly.is_valid or poly.area <= 0.25:
                 raise ValueError("房间轮廓必须为有效的不自交多边形")
         return self
+
+
+class FloorplanUpdate(DataModel):
+    room: Room
+    original: Room
 
 
 class FurnitureParameters(DataModel):

@@ -469,7 +469,7 @@ body { background: var(--bg-page); color: var(--text-primary); }
 }
 
 /* Normalize legacy component typography to the requested type scale. */
-#root .app-shell * {
+#root .app-shell :not(svg):not(svg *) {
   font-family: inherit !important;
   font-size: 14px !important;
   font-weight: 400 !important;

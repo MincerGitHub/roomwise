@@ -163,6 +163,9 @@ def floorplan(path: Path) -> dict:
         for index, axis in enumerate(("x", "y"))
     ])
     correction = np.where(np.isfinite(measured) & (raw_extent > 0), measured / raw_extent, 1.0)
+    reference_image_bounds = {"x": float(-low[0] * correction[0]), "y": float(-low[1] * correction[1]),
+                             "width": float(image.shape[1] * scale[0] * correction[0]),
+                             "height": float(image.shape[0] * scale[1] * correction[1])}
     def transform(point):
         return (np.asarray(point) - low) * correction
     for room in rooms:
@@ -225,7 +228,7 @@ def floorplan(path: Path) -> dict:
                     name = min(nearest)[2] if nearest and min(nearest)[0] < 1.2 else "房间"
                 spaces.append({"id": f"room-{index}", "name": name,
                                "polygon": [list(point) for point in face.exterior.coords[:-1]]})
-    return {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "source": "raster2graph-512+floorplannet" if advanced is not None else "floorplannet-lite"}
+    return {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "referenceImageBounds": reference_image_bounds, "source": "raster2graph-512+floorplannet" if advanced is not None else "floorplannet-lite"}
 
 def make_house(room_data: dict) -> dict:
     from shapely.geometry import LineString, Polygon, MultiLineString
@@ -234,6 +237,8 @@ def make_house(room_data: dict) -> dict:
     for space in room_data["spaces"]:
         polygon = np.asarray(space["polygon"], dtype=float)
         minimum, maximum = polygon.min(axis=0), polygon.max(axis=0)
+        bounds = room_data.get("referenceImageBounds")
+        local_reference_bounds = ({**bounds, "x": bounds["x"]-minimum[0], "y": bounds["y"]-minimum[1]} if bounds else None)
         local_polygon = polygon - minimum
         boundary = Polygon(polygon).boundary
         local_edges, opening_map = [], {}
@@ -273,7 +278,8 @@ def make_house(room_data: dict) -> dict:
                 local_openings.append({**opening, "wallId": wall["id"], "offset": max(0, opening["offset"]-start)})
         room = {"width": float(maximum[0]-minimum[0]), "depth": float(maximum[1]-minimum[1]),
                 "height": room_data["height"], "polygon": local_polygon.tolist(), "door": None, "windows": [],
-                "wallSegments": local_edges, "openings": local_openings, "spaces": []}
+                "wallSegments": local_edges, "openings": local_openings, "spaces": [],
+                "referenceImageBounds": local_reference_bounds}
         rooms.append({"id": space["id"], "name": space["name"], "originX": float(minimum[0]),
                       "originZ": float(minimum[1]), "room": room, "items": [], "preferences": [], "roomGoals": []})
     return {"structure": room_data, "rooms": rooms}

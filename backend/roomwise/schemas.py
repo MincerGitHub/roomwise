@@ -79,6 +79,13 @@ class FloorplanMeasurements(DataModel):
     dimensionEvidence: list[dict] = Field(default_factory=list, max_length=100)
 
 
+class ReferenceImageBounds(DataModel):
+    x: float
+    y: float
+    width: float
+    height: float
+
+
 class Room(DataModel):
     width: float = Field(default=5.2, gt=0.5, le=100)
     depth: float = Field(default=4.2, gt=0.5, le=100)
@@ -86,6 +93,7 @@ class Room(DataModel):
     source: str | None = Field(default=None, max_length=100)
     polygon: list[list[float]] | None = None
     referenceImageUrl: str | None = Field(default=None, max_length=500)
+    referenceImageBounds: ReferenceImageBounds | None = None
     door: Door | None = Field(default_factory=Door)
     windows: list[Window] = Field(default_factory=list, max_length=20)
     wallSegments: list[WallSegment] = Field(default_factory=list, max_length=500)

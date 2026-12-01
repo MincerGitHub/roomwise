@@ -56,3 +56,75 @@ def test_floorplan_source_metadata_is_accepted_by_house_validation_and_update():
         updated = client.post("/floorplan/rooms", json={"room": structure, "original": structure})
         assert updated.status_code == 200, updated.text
 
+def test_floorplan_topology_keeps_room_boundaries_and_primary_selection():
+    from roomwise.floorplan import build_room_topology, reconcile_spaces
+
+    room = {
+        "width": 8, "depth": 4, "height": 2.7, "door": None, "windows": [],
+        "spaces": [
+            {"id": "living", "name": "客餐厅", "polygon": [[0, 0], [5, 0], [5, 4], [0, 4]]},
+            {"id": "bed", "name": "卧室", "polygon": [[5, 0], [8, 0], [8, 4], [5, 4]]},
+        ],
+        "wallSegments": [
+            {"id": "south", "x1": 0, "z1": 0, "x2": 8, "z2": 0, "thickness": .12, "height": 2.7},
+            {"id": "shared", "x1": 5, "z1": 0, "x2": 5, "z2": 4, "thickness": .12, "height": 2.7},
+            {"id": "north", "x1": 8, "z1": 4, "x2": 0, "z2": 4, "thickness": .12, "height": 2.7},
+            {"id": "west", "x1": 0, "z1": 4, "x2": 0, "z2": 0, "thickness": .12, "height": 2.7},
+            {"id": "east", "x1": 8, "z1": 0, "x2": 8, "z2": 4, "thickness": .12, "height": 2.7},
+        ],
+        "openings": [],
+    }
+    compiled = build_room_topology(room)
+    assert compiled["topology"]["primaryRoomId"] == "living"
+    assert len(compiled["topology"]["roomBoundaries"]) == 2
+    shared = next(w for w in compiled["wallSegments"] if w["id"] == "shared")
+    assert set(shared["roomIds"]) == {"living", "bed"}
+    from roomwise.floorplan import make_house
+    house = make_house(compiled)
+    for room_id in ("living", "bed"):
+        room = next(entry for entry in house["rooms"] if entry["id"] == room_id)
+        shared_piece = next(wall for wall in room["room"]["wallSegments"] if wall["id"].startswith("shared-"))
+        assert shared_piece["roomIds"] == ["living", "bed"]
+        assert abs(((shared_piece["x2"]-shared_piece["x1"])**2 + (shared_piece["z2"]-shared_piece["z1"])**2)**.5 - 4) < .01
+    living = next(entry for entry in house["rooms"] if entry["id"] == "living")
+    bed = next(entry for entry in house["rooms"] if entry["id"] == "bed")
+    lengths = lambda room, prefix: [((wall["x2"]-wall["x1"])**2 + (wall["z2"]-wall["z1"])**2)**.5 for wall in room["room"]["wallSegments"] if wall["id"].startswith(prefix)]
+    assert abs(lengths(living, "south-")[0] - 5) < .01
+    assert abs(lengths(bed, "south-")[0] - 3) < .01
+    updated = reconcile_spaces(compiled)
+    assert {space["id"] for space in updated["spaces"]} == {"living", "bed"}
+
+
+def test_open_room_topology_preserves_region_without_inventing_walls():
+    from roomwise.floorplan import build_room_topology, reconcile_spaces
+
+    room = {
+        "width": 6, "depth": 4, "height": 2.7, "door": None, "windows": [],
+        "spaces": [{"id": "living-foyer", "name": "客餐厅", "polygon": [[0, 0], [6, 0], [6, 4], [0, 4]]}],
+        "wallSegments": [
+            {"id": "north", "x1": 0, "z1": 4, "x2": 3, "z2": 4, "thickness": .12, "height": 2.7},
+            {"id": "partition", "x1": 3, "z1": 1, "x2": 3, "z2": 3, "thickness": .12, "height": 2.7},
+        ],
+        "openings": [],
+    }
+    compiled = build_room_topology(room)
+    assert compiled["topology"]["roomBoundaries"][0]["closed"] is False
+    updated = reconcile_spaces(compiled)
+    from shapely.geometry import Polygon
+    assert Polygon(updated["spaces"][0]["polygon"]).equals(Polygon(compiled["spaces"][0]["polygon"]))
+    assert {wall["id"] for wall in updated["wallSegments"]} == {"north", "partition"}
+
+
+def test_room_and_wall_rectification_produces_only_axis_aligned_edges():
+    import numpy as np
+    from shapely.geometry import Polygon
+    from roomwise.floorplan import _room_polygon
+    from roomwise.plan_net.vectorize.vectorizer import _Seg, _snap_axis
+
+    trapezoid = Polygon([[0, 0], [4, 0], [4.4, 2], [.4, 2]])
+    rectified = _room_polygon(trapezoid, .02)
+    coords = list(rectified.exterior.coords)
+    assert all(abs(a[0] - b[0]) < 1e-6 or abs(a[1] - b[1]) < 1e-6
+               for a, b in zip(coords, coords[1:]))
+    wall = _snap_axis(_Seg(0, 0, 2, 1, .12), 12)
+    assert wall.y1 == wall.y2 or wall.x1 == wall.x2

@@ -53,6 +53,7 @@ class WallSegment(DataModel):
     z2: float
     thickness: float = Field(default=0.12, gt=0.03, le=1)
     height: float = Field(default=2.7, gt=0.5, le=20)
+    roomIds: list[str] = Field(default_factory=list, max_length=20)
 
 
 class FloorOpening(DataModel):
@@ -79,6 +80,28 @@ class FloorplanMeasurements(DataModel):
     dimensionEvidence: list[dict] = Field(default_factory=list, max_length=100)
 
 
+class RoomBoundary(DataModel):
+    roomId: str
+    wallIds: list[str] = Field(default_factory=list, max_length=200)
+    closed: bool = True
+
+
+class FloorplanAdjacency(DataModel):
+    roomA: str
+    roomB: str
+    wallIds: list[str] = Field(default_factory=list, max_length=50)
+    gap: float = Field(default=0, ge=0)
+    sharedLength: float = Field(default=0, ge=0)
+
+
+class FloorplanTopology(DataModel):
+    version: int = Field(default=1, ge=1)
+    roomBoundaries: list[RoomBoundary] = Field(default_factory=list, max_length=100)
+    adjacency: list[FloorplanAdjacency] = Field(default_factory=list, max_length=500)
+    primaryRoomId: str | None = None
+    selectionScores: list[dict] = Field(default_factory=list, max_length=100)
+
+
 class ReferenceImageBounds(DataModel):
     x: float
     y: float
@@ -94,6 +117,7 @@ class Room(DataModel):
     polygon: list[list[float]] | None = None
     referenceImageUrl: str | None = Field(default=None, max_length=500)
     referenceImageBounds: ReferenceImageBounds | None = None
+    topology: FloorplanTopology | None = None
     door: Door | None = Field(default_factory=Door)
     windows: list[Window] = Field(default_factory=list, max_length=20)
     wallSegments: list[WallSegment] = Field(default_factory=list, max_length=500)

@@ -223,16 +223,14 @@ class _Seg:
 
 
 def _snap_axis(s: _Seg, max_deg: float) -> _Seg:
-    ang = abs(math.degrees(math.atan2(s.y2 - s.y1, s.x2 - s.x1))) % 180
-    if min(ang, 180 - ang) <= max_deg:
+    dx, dy = s.x2 - s.x1, s.y2 - s.y1
+    if abs(dx) >= abs(dy):
         y = (s.y1 + s.y2) / 2
         a, b = sorted((s.x1, s.x2))
         return _Seg(a, y, b, y, s.t)
-    if abs(ang - 90) <= max_deg:
-        x = (s.x1 + s.x2) / 2
-        a, b = sorted((s.y1, s.y2))
-        return _Seg(x, a, x, b, s.t)
-    return s
+    x = (s.x1 + s.x2) / 2
+    a, b = sorted((s.y1, s.y2))
+    return _Seg(x, a, x, b, s.t)
 
 
 def _merge_collinear(segs: List[_Seg], off_tol: float, gap_tol: float) -> List[_Seg]:
@@ -328,49 +326,44 @@ def _close_junctions(segs: List[_Seg], tol: float) -> List[_Seg]:
 
 # ============================================================================ polygons
 def orthogonalize(poly: np.ndarray, max_deg: float) -> np.ndarray:
-    """Rectify a closed polygon: near-axis edges become exactly axis aligned."""
-    if len(poly) < 4:
-        return poly
-    pts = poly.astype(np.float64)
-    n = len(pts)
-    kinds = []
-    for i in range(n):
-        a, b = pts[i], pts[(i + 1) % n]
-        ang = abs(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) % 180
-        kinds.append("H" if min(ang, 180 - ang) <= max_deg else "V" if abs(ang - 90) <= max_deg else "D")
-    # drop vertices between two collinear axis edges
-    keep = [i for i in range(n) if not (kinds[i - 1] == kinds[i] and kinds[i] in "HV")]
-    if len(keep) < 3:
-        return poly
-    pts = pts[keep]
-    n = len(pts)
-    kinds = []
-    fixed = []
-    for i in range(n):
-        a, b = pts[i], pts[(i + 1) % n]
-        ang = abs(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) % 180
-        k = "H" if min(ang, 180 - ang) <= max_deg else "V" if abs(ang - 90) <= max_deg else "D"
-        kinds.append(k)
-        fixed.append((a[1] + b[1]) / 2 if k == "H" else (a[0] + b[0]) / 2 if k == "V" else None)
-    out = pts.copy()
-    for i in range(n):
-        pk, pf = kinds[i - 1], fixed[i - 1]   # edge ending at vertex i
-        nk, nf = kinds[i], fixed[i]           # edge starting at vertex i
-        x, y = pts[i]
-        for k, f in ((pk, pf), (nk, nf)):
-            if k == "H":
-                y = f
-            elif k == "V":
-                x = f
-        out[i] = (x, y)
-    # remove duplicate consecutive vertices
-    dedup = [out[0]]
-    for p in out[1:]:
-        if np.hypot(*(p - dedup[-1])) > 1e-6:
-            dedup.append(p)
-    if len(dedup) > 2 and np.hypot(*(dedup[0] - dedup[-1])) < 1e-6:
-        dedup.pop()
-    return np.asarray(dedup)
+    """Project a polygon to horizontal and vertical edges only."""
+    pts = np.asarray(poly, dtype=np.float64)
+    if len(pts) < 4:
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        return np.array([[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]])
+    delta = np.roll(pts, -1, axis=0) - pts
+    kinds = np.where(np.abs(delta[:, 0]) >= np.abs(delta[:, 1]), "H", "V")
+    starts = [i for i in range(len(pts)) if kinds[i] != kinds[i - 1]]
+    if len(starts) < 4:
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        return np.array([[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]])
+
+    runs = []
+    for index, start in enumerate(starts):
+        stop = starts[(index + 1) % len(starts)]
+        edge_ids = []
+        edge = start
+        while edge != stop:
+            edge_ids.append(edge)
+            edge = (edge + 1) % len(pts)
+        points = np.asarray([pts[i] for i in edge_ids] + [pts[(edge_ids[-1] + 1) % len(pts)]])
+        kind = kinds[start]
+        fixed = float(np.median(points[:, 1] if kind == "H" else points[:, 0]))
+        runs.append((kind, fixed))
+
+    corners = []
+    for index, (kind, fixed) in enumerate(runs):
+        next_kind, next_fixed = runs[(index + 1) % len(runs)]
+        horizontal = fixed if kind == "H" else next_fixed
+        vertical = fixed if kind == "V" else next_fixed
+        corners.append([vertical, horizontal])
+    out = np.asarray(corners, dtype=np.float64)
+    keep = np.linalg.norm(out - np.roll(out, 1, axis=0), axis=1) > 1e-6
+    out = out[keep]
+    if len(out) < 4:
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        return np.array([[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]])
+    return out
 
 
 def _poly_area(p: np.ndarray) -> float:

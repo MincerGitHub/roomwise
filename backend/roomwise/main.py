@@ -218,14 +218,16 @@ async def analyze_floorplan(file: UploadFile = File(...)):
         house = make_house(parsed)
         if not house["rooms"]:
             raise ValueError("没有找到闭合房间轮廓")
-        primary = next((entry for entry in house["rooms"] if entry["name"] == "客餐厅"), None)
+        primary_id = house["structure"].get("topology", {}).get("primaryRoomId")
+        primary = next((entry for entry in house["rooms"] if entry["id"] == primary_id), None)
         primary = primary or max(house["rooms"], key=lambda entry: entry["room"]["width"] * entry["room"]["depth"])
         room = Room.model_validate(primary["room"])
     except Exception as exc:
         destination.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"户型图解析失败：{str(exc)[:120]}") from exc
     return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(),
-            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "floorplannet-lite")}
+            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "floorplannet-lite"),
+            "processing": parsed.get("processing")}
 
 
 @app.post("/floorplan/rooms")

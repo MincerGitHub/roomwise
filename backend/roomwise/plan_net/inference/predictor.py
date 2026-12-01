@@ -86,6 +86,10 @@ class BasePredictor:
         acc = np.zeros((self.k, Hp, Wp), np.float32)
         norm = np.zeros((1, Hp, Wp), np.float32)
         coords = [(y, xx) for y in _starts(Hp, th, sh) for xx in _starts(Wp, tw, sw)]
+        self.last_stats = {"inputSize": [int(img_rgb.shape[1]), int(img_rgb.shape[0])],
+                           "workingSize": [int(W), int(H)], "paddedSize": [int(Wp), int(Hp)],
+                           "tileCount": len(coords), "tileSize": int(T), "overlap": float(self.cfg.overlap),
+                           "tta": bool(self.cfg.tta), "coveredPixels": int(H * W)}
         for i in range(0, len(coords), self.cfg.batch_tiles):
             chunk = coords[i:i + self.cfg.batch_tiles]
             batch = np.concatenate([x[:, :, y:y + th, xx:xx + tw] for y, xx in chunk]).astype(np.float32)

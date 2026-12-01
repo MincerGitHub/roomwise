@@ -22,6 +22,8 @@
 .floorplan-opening { pointer-events: none; }
 .floorplan-opening-hit { pointer-events: stroke; cursor: grab; }
 .floorplan-node { fill: #fff; stroke: #ce7145; stroke-width: .035; cursor: move; }
+.floorplan-node.horizontal { cursor: ew-resize; }
+.floorplan-node.vertical { cursor: ns-resize; }
 .floorplan-space-selectable { cursor: pointer; }
 #root .app-shell .floorplan-workspace .floorplan-space-label { fill: #45564b; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .floorplan-canvas-status { display: flex; justify-content: flex-end; padding: 5px 8px; border-top: 1px solid #e3e9e4; }

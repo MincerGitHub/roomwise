@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import logging
+import math
 import os
 from pathlib import Path
 import cv2
 import numpy as np
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
+from shapely.ops import polygonize, snap, unary_union
 
 from .floorplan_dimensions import dimension_evidence, estimate_calibration
 from .floorplan_preprocess import drawing_bounds
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / "artifacts/models/floorplannet_lite.onnx"
+logger = logging.getLogger(__name__)
 ROOM_NAMES = {"厨房": "厨房", "客厅": "客餐厅", "餐厅": "客餐厅", "客餐厅": "客餐厅", "主卧": "主卧", "次卧": "卧室", "卧室": "卧室", "卫生间": "卫生间", "洗手间": "卫生间", "厕所": "卫生间", "淋浴区": "卫生间", "门厅": "玄关", "玄关": "玄关", "阳台": "阳台", "阻台": "阳台"}
 
 @lru_cache(maxsize=1)
@@ -89,7 +93,16 @@ def _advanced_rooms(crop: np.ndarray, base_rooms) -> list[dict] | None:
         used_advanced.add(i)
         used_base.add(j)
     scores = [score for _, score in matched.values()]
-    if len(matched) < max(3, len(advanced) - 2) or float(np.mean(scores)) < .55:
+    ratios = [float(candidates[i].area / max(1e-6, base[j].area)) for j, (i, _) in matched.items()]
+    coverage = float(unary_union(candidates).intersection(unary_union(base)).area /
+                     max(1e-6, unary_union(base).area))
+    # Room polygons are used for wall ownership, so a partial advanced contour
+    # must never replace a complete FloorPlanNet region. Reject incomplete or
+    # materially smaller contours and keep the full segmentation in that case.
+    if (len(matched) < len(base) or len(matched) < max(3, len(advanced) - 2)
+            or float(np.mean(scores)) < .72 or min(scores, default=0) < .62
+            or min(ratios, default=1) < .78 or max(ratios, default=1) > 1.35
+            or coverage < .90):
         return None
     result = []
     for j, room in enumerate(base_rooms):
@@ -102,6 +115,260 @@ def _advanced_rooms(crop: np.ndarray, base_rooms) -> list[dict] | None:
             result.append({"polygon": room.polygon, "label": ""})
     return result
 
+
+
+def _cluster_axis(values: list[float], tolerance: float) -> dict[float, float]:
+    ordered = sorted(float(value) for value in values)
+    groups: list[list[float]] = []
+    for value in ordered:
+        if not groups or value - groups[-1][-1] > tolerance:
+            groups.append([value])
+        else:
+            groups[-1].append(value)
+    result = {}
+    for group in groups:
+        representative = float(np.median(group))
+        for value in group:
+            result[value] = representative
+    return result
+
+
+def _canonical_edge_key(start, end):
+    a = (round(float(start[0]), 4), round(float(start[1]), 4))
+    b = (round(float(end[0]), 4), round(float(end[1]), 4))
+    return (a, b) if a <= b else (b, a)
+
+
+def _line_overlap_ratio(first: LineString, second: LineString, tolerance: float) -> float:
+    if first.distance(second) > tolerance:
+        return 0.0
+    a0, a1 = np.asarray(first.coords[0], dtype=float), np.asarray(first.coords[-1], dtype=float)
+    b0, b1 = np.asarray(second.coords[0], dtype=float), np.asarray(second.coords[-1], dtype=float)
+    av, bv = a1 - a0, b1 - b0
+    al, bl = float(np.linalg.norm(av)), float(np.linalg.norm(bv))
+    if not al or not bl or abs(float(av[0] * bv[1] - av[1] * bv[0])) > 1e-3 * al * bl:
+        return float(first.intersection(second).length / max(1e-6, min(first.length, second.length)))
+    direction = av / al
+    first_span = sorted([0.0, al])
+    second_span = sorted([float(np.dot(b0 - a0, direction)), float(np.dot(b1 - a0, direction))])
+    overlap = max(0.0, min(first_span[1], second_span[1]) - max(first_span[0], second_span[0]))
+    return float(overlap / max(1e-6, min(al, bl)))
+
+
+def _room_role_score(name: str) -> float:
+    text = str(name or '').lower()
+    if any(token in text for token in ('客餐厅', '客厅', '餐厅', 'living')):
+        return 1.0
+    if any(token in text for token in ('主卧', '卧室', 'bedroom')):
+        return .76
+    if any(token in text for token in ('厨房', 'kitchen')):
+        return .58
+    if any(token in text for token in ('玄关', '门厅', 'corridor', 'hall')):
+        return .46
+    if any(token in text for token in ('卫生间', '洗手间', '厕所', 'bath', 'restroom')):
+        return .25
+    if any(token in text for token in ('阳台', 'balcony', 'outside')):
+        return .12
+    return .36
+
+
+def _select_primary_room(spaces: list[dict], adjacency: list[dict]) -> tuple[str | None, list[dict]]:
+    if not spaces:
+        return None, []
+    polygons = {space['id']: Polygon(space['polygon']) for space in spaces}
+    areas = {room_id: max(.01, poly.area) for room_id, poly in polygons.items()}
+    max_area = max(areas.values())
+    min_x = min(poly.bounds[0] for poly in polygons.values())
+    min_z = min(poly.bounds[1] for poly in polygons.values())
+    max_x = max(poly.bounds[2] for poly in polygons.values())
+    max_z = max(poly.bounds[3] for poly in polygons.values())
+    centre = np.array([(min_x + max_x) / 2, (min_z + max_z) / 2])
+    diagonal = max(.1, math.hypot(max_x - min_x, max_z - min_z))
+    degree = {room_id: 0 for room_id in polygons}
+    for edge in adjacency:
+        degree[edge['roomA']] = degree.get(edge['roomA'], 0) + 1
+        degree[edge['roomB']] = degree.get(edge['roomB'], 0) + 1
+    max_degree = max(1, max(degree.values(), default=1))
+    scores = []
+    for space in spaces:
+        poly = polygons[space['id']]
+        representative = np.array(poly.representative_point().coords[0])
+        area_score = math.sqrt(areas[space['id']] / max_area)
+        centrality = max(0.0, 1.0 - float(np.linalg.norm(representative - centre)) / diagonal)
+        connectivity = degree.get(space['id'], 0) / max_degree
+        semantic = _room_role_score(space.get('name', ''))
+        score = .42 * semantic + .28 * area_score + .18 * centrality + .12 * connectivity
+        scores.append({'roomId': space['id'], 'score': round(score, 6),
+                       'semantic': round(semantic, 6), 'area': round(area_score, 6),
+                       'centrality': round(centrality, 6), 'connectivity': round(connectivity, 6)})
+    scores.sort(key=lambda item: (item['score'], item['area'], item['roomId']), reverse=True)
+    return scores[0]['roomId'], scores
+
+
+def _room_polygon(poly: Polygon, tolerance: float) -> Polygon:
+    from .plan_net.vectorize.vectorizer import orthogonalize
+
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    if poly.geom_type != "Polygon":
+        poly = max(poly.geoms, key=lambda item: item.area)
+    simplified = poly.simplify(tolerance, preserve_topology=True)
+    source = simplified if simplified.geom_type == "Polygon" and simplified.area >= poly.area * .86 else poly
+    points = orthogonalize(np.asarray(source.exterior.coords[:-1]), 12)
+    result = Polygon(points)
+    if not result.is_valid or result.area < poly.area * .25:
+        result = poly.envelope
+    return result
+
+
+def _wall_room_intervals(line: LineString, poly: Polygon, tolerance: float) -> list[tuple[float, float]]:
+    start = np.asarray(line.coords[0], dtype=float)
+    end = np.asarray(line.coords[-1], dtype=float)
+    direction = end - start
+    length = float(np.linalg.norm(direction))
+    if length < .05:
+        return []
+    axis = direction / length
+    intervals = []
+    coords = list(poly.exterior.coords)
+    for first, second in zip(coords, coords[1:]):
+        edge = LineString([first, second])
+        if edge.distance(line) > tolerance:
+            continue
+        vector = np.asarray(second, dtype=float) - np.asarray(first, dtype=float)
+        if abs(float(vector[0] * axis[1] - vector[1] * axis[0])) > .12 * max(np.linalg.norm(vector), 1e-6):
+            continue
+        values = [float(np.dot(np.asarray(point, dtype=float) - start, axis)) for point in (first, second)]
+        lo, hi = max(0.0, min(values)), min(length, max(values))
+        if hi > lo:
+            intervals.append((lo, hi))
+    if not intervals:
+        return []
+    intervals.sort()
+    merged = []
+    lo, hi = intervals[0]
+    for next_lo, next_hi in intervals[1:]:
+        if next_lo <= hi + tolerance:
+            hi = max(hi, next_hi)
+        else:
+            merged.append((lo, hi))
+            lo, hi = next_lo, next_hi
+    merged.append((lo, hi))
+    return merged
+
+
+def _wall_room_score(line: LineString, poly: Polygon, tolerance: float) -> float:
+    if line.length < .05:
+        return 0.0
+    return float(sum(hi - lo for lo, hi in _wall_room_intervals(line, poly, tolerance)) / line.length)
+
+def build_room_topology(room_data: dict) -> dict:
+    """Fuse room regions with the detected structural wall graph.
+
+    Room masks describe occupancy/ownership. The structural mask is the only
+    source allowed to create walls. This prevents a partial room contour from
+    inventing a wall across an open foyer and prevents balcony contour noise
+    from becoming a zig-zag wall.
+    """
+    spaces = [dict(space) for space in room_data.get("spaces", [])]
+    existing_walls = [dict(wall) for wall in room_data.get("wallSegments", [])]
+    if not spaces:
+        return {**room_data, "topology": {"version": 1, "roomBoundaries": [], "adjacency": [], "primaryRoomId": None, "selectionScores": []}}
+    thicknesses = [float(wall.get("thickness", .12)) for wall in existing_walls if float(wall.get("thickness", .12)) > .03]
+    wall_thickness = float(np.median(thicknesses)) if thicknesses else .12
+    simplify_tolerance = max(.06, min(.16, wall_thickness * 1.35))
+    ownership_tolerance = max(.10, min(.24, wall_thickness * 2.2))
+    polygons = []
+    for space in spaces:
+        poly = _room_polygon(Polygon(space["polygon"]), simplify_tolerance)
+        polygons.append(poly)
+        space["polygon"] = [list(point) for point in poly.exterior.coords[:-1]]
+    walls = []
+    for old in existing_walls:
+        line = LineString([(old["x1"], old["z1"]), (old["x2"], old["z2"])])
+        if line.length < .05:
+            continue
+        scores = [_wall_room_score(line, poly, ownership_tolerance) for poly in polygons]
+        owners = [spaces[index]["id"] for index, score in enumerate(scores) if score >= .18]
+        if not owners and max(scores, default=0) > .06:
+            owners = [spaces[int(np.argmax(scores))]["id"]]
+        walls.append({**old, "roomIds": owners})
+    wall_map = {wall["id"]: wall for wall in walls}
+
+    def boundary_is_closed(wall_ids):
+        lines = [LineString([(wall_map[wall_id]["x1"], wall_map[wall_id]["z1"]),
+                              (wall_map[wall_id]["x2"], wall_map[wall_id]["z2"])])
+                 for wall_id in wall_ids if wall_id in wall_map]
+        if len(lines) < 3:
+            return False
+        return any(face.area > .25 for face in polygonize(unary_union(lines)))
+
+    boundaries = []
+    for space in spaces:
+        wall_ids = [wall["id"] for wall in walls if space["id"] in wall.get("roomIds", [])]
+        boundaries.append({"roomId": space["id"], "wallIds": wall_ids,
+                           "closed": boundary_is_closed(wall_ids)})
+    remapped_openings = []
+    for opening in room_data.get("openings", []):
+        old_wall = next((wall for wall in existing_walls if wall["id"] == opening.get("wallId")), None)
+        center = None
+        if old_wall:
+            start = np.array([old_wall["x1"], old_wall["z1"]]); end = np.array([old_wall["x2"], old_wall["z2"]])
+            vector = end - start; length = float(np.linalg.norm(vector))
+            if length:
+                center = start + vector * ((float(opening.get("offset", 0)) + float(opening.get("width", 0)) / 2) / length)
+        if center is None:
+            center = np.array([0., 0.])
+        nearest = min(walls, key=lambda wall: LineString([(wall["x1"], wall["z1"]), (wall["x2"], wall["z2"])]).distance(Point(center))) if walls else None
+        if nearest:
+            remapped_openings.append({**opening, "wallId": nearest["id"]})
+    adjacency = []
+    for first_index, first in enumerate(spaces):
+        first_ids = set(boundaries[first_index]["wallIds"])
+        first_poly = polygons[first_index]
+        for second_index in range(first_index + 1, len(spaces)):
+            second = spaces[second_index]
+            second_ids = set(boundaries[second_index]["wallIds"])
+            shared = sorted(first_ids & second_ids)
+            shared_length = sum(math.hypot(wall_map[wall_id]["x2"] - wall_map[wall_id]["x1"], wall_map[wall_id]["z2"] - wall_map[wall_id]["z1"]) for wall_id in shared)
+            gap = float(first_poly.boundary.distance(polygons[second_index].boundary))
+            if shared or gap <= max(.3, ownership_tolerance * 4):
+                adjacency.append({"roomA": first["id"], "roomB": second["id"], "wallIds": shared,
+                                  "gap": round(0.0 if shared else gap, 4), "sharedLength": round(shared_length, 4)})
+    primary, scores = _select_primary_room(spaces, adjacency)
+    topology = {"version": 1, "roomBoundaries": boundaries, "adjacency": adjacency,
+                "primaryRoomId": primary, "selectionScores": scores}
+    return {**room_data, "spaces": spaces, "wallSegments": walls, "openings": remapped_openings, "topology": topology}
+
+def _topology_faces(room_data: dict) -> dict:
+    topology = room_data.get('topology') or {}
+    wall_map = {wall['id']: wall for wall in room_data.get('wallSegments', [])}
+    spaces = {space['id']: space for space in room_data.get('spaces', [])}
+    updated = []
+    for boundary in topology.get('roomBoundaries', []):
+        room_id = boundary.get('roomId', 'unknown')
+        space = spaces.get(room_id)
+        if space is None:
+            continue
+        lines = [LineString([(wall_map[wall_id]['x1'], wall_map[wall_id]['z1']),
+                              (wall_map[wall_id]['x2'], wall_map[wall_id]['z2'])])
+                 for wall_id in boundary.get('wallIds', []) if wall_id in wall_map]
+        # A room mask can describe an open circulation area. Preserve its
+        # polygon when structural walls do not form a closed face.
+        if not boundary.get('closed'):
+            updated.append(space)
+            continue
+        if len(lines) < 3:
+            raise ValueError(f"房间 {room_id} 的墙环不完整")
+        faces = [face for face in polygonize(unary_union(lines)) if face.area > .25]
+        if not faces:
+            raise ValueError(f"房间 {room_id} 的墙体未闭合，请保持整圈边界")
+        old_poly = Polygon(space['polygon'])
+        face = max(faces, key=lambda item: item.intersection(old_poly).area)
+        if face.intersection(old_poly).area <= .05 and len(faces) > 1:
+            raise ValueError(f"房间 {room_id} 的墙体已偏离原房间")
+        updated.append({**space, 'polygon': [list(point) for point in face.exterior.coords[:-1]]})
+    return {**room_data, 'spaces': updated}
 
 def floorplan(path: Path) -> dict:
     from .plan_net.vectorize.vectorizer import vectorize, VectorizeConfig
@@ -116,8 +383,22 @@ def floorplan(path: Path) -> dict:
     calibration = estimate_calibration(evidence)
     x0, y0, x1, y1 = drawing_bounds(image)
     crop = image[y0:y1, x0:x1]
+    predictor = load_plan_model()
+    mask = predictor.predict(crop)
+    processing = {
+        "model": "floorplannet-lite",
+        "classes": ["background", "wall", "room", "door", "window"],
+        "cropBounds": [int(x0), int(y0), int(x1), int(y1)],
+        "cropSize": [int(crop.shape[1]), int(crop.shape[0])],
+        "tileSize": int(predictor.cfg.tile),
+        "maxSide": int(predictor.cfg.max_side),
+        "overlap": float(predictor.cfg.overlap),
+        "tta": bool(predictor.cfg.tta),
+        "coverage": "full-crop",
+        "predictor": getattr(predictor, "last_stats", {}),
+    }
     geometry = vectorize(
-        load_plan_model().predict(crop),
+        mask,
         cfg=VectorizeConfig(min_room_area=800, min_opening_area=20),
         image_size=(crop.shape[1], crop.shape[0]),
     )
@@ -203,71 +484,52 @@ def floorplan(path: Path) -> dict:
     measured_depth = float(measured[1]) if np.isfinite(measured[1]) else None
 
     spaces = rooms
-    if advanced is None:
-        from shapely.geometry import LineString
-        from shapely.ops import polygonize, unary_union
-        graph = unary_union([LineString([(w["x1"], w["z1"]), (w["x2"], w["z2"])]) for w in walls])
-        faces = [face for face in polygonize(graph) if face.area >= .5]
-        if len(faces) >= max(3, len(rooms) - 2):
-            labels = []
-            for box_points, text, confidence in results:
-                label = next((value for key, value in ROOM_NAMES.items() if key in str(text).strip()), None)
-                if label and float(confidence) >= .42:
-                    point = np.asarray(box_points, dtype=float).mean(axis=0)
-                    labels.append((transform(point * scale), label, float(confidence)))
-            spaces = []
-            for index, face in enumerate(sorted(faces, key=lambda item: (item.bounds[1], item.bounds[0]))):
-                label_points = [(float(face.distance(Point(point))), -confidence, name)
-                                for point, name, confidence in labels if face.covers(Point(point))]
-                if label_points:
-                    name = min(label_points)[2]
-                else:
-                    center = np.asarray(face.representative_point().coords[0])
-                    nearest = [(float(np.linalg.norm(point - center)), -confidence, name)
-                               for point, name, confidence in labels]
-                    name = min(nearest)[2] if nearest and min(nearest)[0] < 1.2 else "房间"
-                spaces.append({"id": f"room-{index}", "name": name,
-                               "polygon": [list(point) for point in face.exterior.coords[:-1]]})
-    return {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "referenceImageBounds": reference_image_bounds, "source": "raster2graph-512+floorplannet" if advanced is not None else "floorplannet-lite"}
+    room_data = {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "referenceImageBounds": reference_image_bounds, "source": "raster2graph-512+floorplannet" if advanced is not None else "floorplannet-lite", "processing": processing}
+    return build_room_topology(room_data)
 
 def make_house(room_data: dict) -> dict:
-    from shapely.geometry import LineString, Polygon, MultiLineString
+    from shapely.geometry import LineString, Polygon
 
     rooms = []
+    topology = room_data.get("topology") or {}
+    boundary_by_room = {entry.get("roomId"): entry for entry in topology.get("roomBoundaries", [])}
+    wall_by_id = {edge["id"]: edge for edge in room_data.get("wallSegments", [])}
     for space in room_data["spaces"]:
         polygon = np.asarray(space["polygon"], dtype=float)
         minimum, maximum = polygon.min(axis=0), polygon.max(axis=0)
         bounds = room_data.get("referenceImageBounds")
         local_reference_bounds = ({**bounds, "x": bounds["x"]-minimum[0], "y": bounds["y"]-minimum[1]} if bounds else None)
         local_polygon = polygon - minimum
-        boundary = Polygon(polygon).boundary
         local_edges, opening_map = [], {}
-        for edge in room_data["wallSegments"]:
-            source = LineString([(edge["x1"], edge["z1"]), (edge["x2"], edge["z2"])])
-            tolerance = max(.08, edge["thickness"] * 1.5)
-            if source.distance(boundary) > tolerance:
+        boundary_line = Polygon(polygon).boundary
+        thicknesses = [float(edge.get("thickness", .12)) for edge in wall_by_id.values()]
+        ownership_tolerance = max(.10, min(.24, float(np.median(thicknesses)) * 2.2)) if thicknesses else .12
+        boundary_entry = boundary_by_room.get(space["id"])
+        if boundary_entry:
+            selected_ids = boundary_entry.get("wallIds", [])
+        else:
+            boundary = Polygon(polygon).boundary
+            selected_ids = [wall_id for wall_id, edge in wall_by_id.items()
+                            if LineString([(edge["x1"], edge["z1"]), (edge["x2"], edge["z2"])]).distance(boundary)
+                            <= max(.08, float(edge.get("thickness", .12)) * 1.5)]
+        for wall_id in selected_ids:
+            edge = wall_by_id.get(wall_id)
+            if not edge:
                 continue
-            clipped = source.intersection(boundary.buffer(tolerance))
-            pieces = list(clipped.geoms) if isinstance(clipped, MultiLineString) else [clipped]
-            source_start = np.array([edge["x1"], edge["z1"]])
-            direction = np.array([edge["x2"] - edge["x1"], edge["z2"] - edge["z1"]])
-            length = float(np.linalg.norm(direction))
-            if not length:
-                continue
-            for piece in pieces:
-                if not isinstance(piece, LineString) or piece.length < .08:
+            source_line = LineString([(edge["x1"], edge["z1"]), (edge["x2"], edge["z2"])])
+            intervals = _wall_room_intervals(source_line, Polygon(polygon), ownership_tolerance)
+            if not intervals and not boundary_entry:
+                intervals = [(0.0, source_line.length)]
+            for lo, hi in intervals:
+                if hi - lo < .08:
                     continue
-                points = list(piece.coords)
-                points.sort(key=lambda p: float((np.asarray(p) - source_start) @ direction / length))
-                a, b = np.asarray(points[0]), np.asarray(points[-1])
-                if np.linalg.norm(b-a) < .08:
-                    continue
+                first, second = source_line.interpolate(lo), source_line.interpolate(hi)
                 local_edge = {**edge, "id": f"{edge['id']}-{space['id']}-{len(local_edges)}",
-                              "x1": float(a[0]-minimum[0]), "z1": float(a[1]-minimum[1]),
-                              "x2": float(b[0]-minimum[0]), "z2": float(b[1]-minimum[1])}
+                              "x1": float(first.x-minimum[0]), "z1": float(first.y-minimum[1]),
+                              "x2": float(second.x-minimum[0]), "z2": float(second.y-minimum[1]),
+                              "roomIds": list(edge.get("roomIds", [space["id"]]))}
                 local_edges.append(local_edge)
-                offsets = [float((p-source_start) @ direction / length) for p in (a,b)]
-                opening_map.setdefault(edge["id"], []).append((min(offsets), max(offsets), local_edge))
+                opening_map.setdefault(edge["id"], []).append((lo, hi, local_edge))
         local_openings = []
         for opening in room_data["openings"]:
             end = opening["offset"] + opening["width"]
@@ -279,35 +541,19 @@ def make_house(room_data: dict) -> dict:
         room = {"width": float(maximum[0]-minimum[0]), "depth": float(maximum[1]-minimum[1]),
                 "height": room_data["height"], "polygon": local_polygon.tolist(), "door": None, "windows": [],
                 "wallSegments": local_edges, "openings": local_openings, "spaces": [],
+                "topology": {"version": 1, "roomBoundaries": [{"roomId": space["id"], "wallIds": [edge["id"] for edge in local_edges], "closed": bool(boundary_entry and boundary_entry.get("closed"))}], "adjacency": [], "primaryRoomId": space["id"], "selectionScores": []},
                 "referenceImageBounds": local_reference_bounds}
         rooms.append({"id": space["id"], "name": space["name"], "originX": float(minimum[0]),
                       "originZ": float(minimum[1]), "room": room, "items": [], "preferences": [], "roomGoals": []})
-    return {"structure": room_data, "rooms": rooms}
+    structure = {key: value for key, value in room_data.items() if key != "processing"}
+    return {"structure": structure, "rooms": rooms}
 
 
 def reconcile_spaces(room_data: dict) -> dict:
-    from shapely.geometry import LineString, Polygon
-    from shapely.ops import polygonize, unary_union
-
-    lines = [LineString([(w["x1"], w["z1"]), (w["x2"], w["z2"])]) for w in room_data["wallSegments"]]
-    faces = [face for face in polygonize(unary_union(lines)) if face.area > .25]
-    if not faces:
-        raise ValueError("墙线未形成闭合房间，请连接墙体端点")
-    spaces = room_data.get("spaces", [])
-    old = [Polygon(s["polygon"]) for s in spaces]
-    pairs = sorted(((face.intersection(poly).area, i, j) for i, face in enumerate(faces) for j, poly in enumerate(old)), reverse=True)
-    match, used_i, used_j = {}, set(), set()
-    for area, i, j in pairs:
-        if area > .1 and i not in used_i and j not in used_j:
-            match[i] = spaces[j]; used_i.add(i); used_j.add(j)
-    if spaces and len(used_j) != len(spaces):
-        raise ValueError("墙体修改会合并或删除已有房间，请保留各房间的闭合轮廓")
-    result = []
-    for i, face in enumerate(faces):
-        old_space = match.get(i, {"id": f"room-{i}", "name": "房间"})
-        result.append({**old_space, "polygon": [list(p) for p in face.exterior.coords[:-1]]})
-    return {**room_data, "spaces": result}
-
+    """Apply wall edits through the same room-boundary topology used at generation."""
+    compiled = room_data if room_data.get("topology") else build_room_topology(room_data)
+    updated = _topology_faces(compiled)
+    return build_room_topology(updated)
 
 def _distance_to_segment(point, start, end):
     vector = end - start

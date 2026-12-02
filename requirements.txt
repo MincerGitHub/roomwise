@@ -50,3 +50,4 @@ typing_extensions==4.16.0
 uvicorn==0.54.0
 
 cos-python-sdk-v5==1.9.45
+ultralytics==8.3.233

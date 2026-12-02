@@ -1,3 +1,4 @@
+> 当前实现补充：FloorPlanNet-lite 负责墙体与基础房间分割；Raster2Graph-512 提供可选房间轮廓；YOLO11s-seg（RAQEEB-CCTV）检测原图中的门窗并输出轮廓候选。YOLO 坐标投影至墙线后生成门窗开口；Raster2Graph 候选逐个按 IoU（Intersection over Union，交并比）与基础房间匹配，房间数量不再设至少 4 个的门槛。房间候选还需与墙体围出的建筑内部区域有足够重叠，户型外孤立区域会被剔除。YOLO 权重放在 `artifacts/models/raqeeb-cctv-v1.0.0.pt`，许可为 CC BY-NC 4.0，依赖 Ultralytics；商用前须核查模型、数据集和运行库许可。门窗与墙体的匹配目前采用轴向 bbox 投影，生成结果仍应在校对画布确认。
 当前功能的真实链路是：
 
 ```text
@@ -626,16 +627,7 @@ pred_room_logits
 ]
 ```
 
-它只有在满足以下条件时才采用：
-
-```text
-预测房间数量 >= 4
-与 FloorPlanNet 房间有足够 IoU 匹配
-匹配数量达到要求
-平均 IoU >= 0.55
-```
-
-如果不满足，就完全回退到 FloorPlanNet 的房间轮廓。
+Raster2Graph 输出不设置最少房间数量。候选逐个检查有效几何与基础房间 IoU；无匹配候选会丢弃，有效匹配候选保留。若没有有效候选，则回退 FloorPlanNet 房间轮廓。房间融合以 FloorPlanNet 的房间轮廓为基础；Raster2Graph 和 YOLO11s-seg 的 `space_region` 仅补充未被已有房间覆盖的候选，过滤与已有房间高度重叠的碎片。最终房间还要与墙体围出的建筑内部区域核对，过滤明显位于外墙之外的假区域。门窗由 YOLO 对未裁切原图检测，之后投影到近似平行墙段；若权重未安装则回退 FloorPlanNet 门窗像素。
 
 最终 `source` 字段：
 
@@ -1392,3 +1384,4 @@ Three.js 运行时渲染前，`SceneView.tsx` 调用 `alignRoomWalls()`：
 5. 端点存在门洞时保留洞口，不补齐该端点。
 
 这套处理同时用于俯视和三维视图。它只修正预览几何，不回写识别结果中的 `wallSegments`。
+

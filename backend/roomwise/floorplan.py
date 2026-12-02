@@ -14,6 +14,7 @@ from .floorplan_dimensions import dimension_evidence, estimate_calibration
 from .floorplan_preprocess import drawing_bounds
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / "artifacts/models/floorplannet_lite.onnx"
+YOLO_MODEL_PATH = Path(__file__).resolve().parents[2] / "artifacts/models/raqeeb-cctv-v1.0.0.pt"
 logger = logging.getLogger(__name__)
 ROOM_NAMES = {"厨房": "厨房", "客厅": "客餐厅", "餐厅": "客餐厅", "客餐厅": "客餐厅", "主卧": "主卧", "次卧": "卧室", "卧室": "卧室", "卫生间": "卫生间", "洗手间": "卫生间", "厕所": "卫生间", "淋浴区": "卫生间", "门厅": "玄关", "玄关": "玄关", "阳台": "阳台", "阻台": "阳台"}
 
@@ -21,6 +22,16 @@ ROOM_NAMES = {"厨房": "厨房", "客厅": "客餐厅", "餐厅": "客餐厅", 
 def load_ocr():
     from rapidocr_onnxruntime import RapidOCR
     return RapidOCR()
+
+@lru_cache(maxsize=1)
+def load_yolo_model():
+    if not YOLO_MODEL_PATH.exists():
+        return None
+    try:
+        from ultralytics import YOLO
+        return YOLO(str(YOLO_MODEL_PATH))
+    except (ImportError, OSError, RuntimeError):
+        return None
 
 @lru_cache(maxsize=1)
 def load_plan_model():
@@ -60,6 +71,7 @@ def _room_hint(label: str) -> str:
 
 
 def _advanced_rooms(crop: np.ndarray, base_rooms) -> list[dict] | None:
+    """Fuse Raster2Graph room candidates without requiring a fixed room count."""
     checkpoint = Path(__file__).resolve().parents[2] / "models/raster2graph-512/checkpoint.pth"
     if not checkpoint.is_file() and os.getenv("FLOORPLAN_RASTER2GRAPH_AUTO_DOWNLOAD", "1") != "1":
         return None
@@ -69,52 +81,187 @@ def _advanced_rooms(crop: np.ndarray, base_rooms) -> list[dict] | None:
     except Exception as exc:
         logger.warning("Raster2Graph inference unavailable; using FloorPlanNet geometry: %s", exc)
         return None
-    if len(advanced) < 4:
+    if not advanced:
         return None
-    from shapely.geometry import Polygon
-    base = [Polygon(room.polygon) for room in base_rooms]
-    candidates = []
+    base = [Polygon(room.polygon).buffer(0) for room in base_rooms]
+    result = []
     for room in advanced:
         polygon = Polygon(room["polygon"])
         if not polygon.is_valid:
             polygon = polygon.buffer(0)
-        candidates.append(polygon)
-    pairs = sorted(
-        ((polygon.intersection(other).area / polygon.union(other).area, i, j)
-         for i, polygon in enumerate(candidates) for j, other in enumerate(base)
-         if polygon.geom_type == "Polygon" and not other.is_empty),
-        reverse=True,
-    )
-    matched, used_advanced, used_base = {}, set(), set()
-    for iou, i, j in pairs:
-        if iou < .45 or i in used_advanced or j in used_base:
+        if polygon.is_empty or polygon.geom_type != "Polygon":
             continue
-        matched[j] = (i, iou)
-        used_advanced.add(i)
-        used_base.add(j)
-    scores = [score for _, score in matched.values()]
-    ratios = [float(candidates[i].area / max(1e-6, base[j].area)) for j, (i, _) in matched.items()]
-    coverage = float(unary_union(candidates).intersection(unary_union(base)).area /
-                     max(1e-6, unary_union(base).area))
-    # Room polygons are used for wall ownership, so a partial advanced contour
-    # must never replace a complete FloorPlanNet region. Reject incomplete or
-    # materially smaller contours and keep the full segmentation in that case.
-    if (len(matched) < len(base) or len(matched) < max(3, len(advanced) - 2)
-            or float(np.mean(scores)) < .72 or min(scores, default=0) < .62
-            or min(ratios, default=1) < .78 or max(ratios, default=1) > 1.35
-            or coverage < .90):
-        return None
+        scores = [polygon.intersection(other).area / max(1e-6, polygon.union(other).area) for other in base]
+        if max(scores, default=0.0) < .25:
+            continue
+        result.append({"polygon": [list(point) for point in polygon.exterior.coords[:-1]],
+                       "label": room.get("label", "")})
+    return result or None
+
+
+def _inside_building_mask(geometry, shape):
+    """Create a raster interior mask from the structural wall graph."""
+    height, width = shape[:2]
+    wall_mask = np.zeros((height, width), dtype=np.uint8)
+    thickness = float(geometry.meta.get("wall_thickness_px", 8.0))
+    stroke = max(3, int(round(thickness * 1.8)))
+    for wall in geometry.walls:
+        cv2.line(wall_mask, tuple(map(int, wall.p1)), tuple(map(int, wall.p2)), 255, stroke)
+    wall_mask = cv2.morphologyEx(wall_mask, cv2.MORPH_CLOSE, np.ones((max(3, stroke // 2),) * 2, np.uint8))
+    # A wall can cover a crop corner. Pad the drawing so the flood always
+    # starts in exterior space and reaches every exposed edge.
+    free = cv2.copyMakeBorder(cv2.bitwise_not(wall_mask), 1, 1, 1, 1,
+                              cv2.BORDER_CONSTANT, value=255)
+    flooded = free.copy()
+    cv2.floodFill(flooded, None, (0, 0), 128)
+    return (free[1:-1, 1:-1] > 0) & (flooded[1:-1, 1:-1] != 128)
+
+
+def _room_candidates_inside(source_rooms, geometry, shape):
+    inside = _inside_building_mask(geometry, shape)
     result = []
-    for j, room in enumerate(base_rooms):
-        if j in matched:
-            i, _ = matched[j]
-            polygon, label = candidates[i], advanced[i]["label"]
-            result.append({"polygon": [list(point) for point in polygon.exterior.coords[:-1]],
-                           "label": label})
-        else:
-            result.append({"polygon": room.polygon, "label": ""})
+    for source in source_rooms:
+        polygon = Polygon(source["polygon"])
+        if polygon.is_empty or polygon.geom_type != "Polygon":
+            continue
+        mask = np.zeros(inside.shape, np.uint8)
+        points = np.asarray(polygon.exterior.coords[:-1], dtype=np.int32)
+        cv2.fillPoly(mask, [points], 1)
+        area = int(mask.sum())
+        if area and float((mask.astype(bool) & inside).sum()) / area >= .35:
+            result.append(source)
     return result
 
+
+def _yolo_geometry(image: np.ndarray, origin=(0, 0)) -> tuple[list[dict], list[dict]]:
+    model = load_yolo_model()
+    if model is None:
+        return [], []
+    try:
+        result = model.predict(cv2.cvtColor(image, cv2.COLOR_RGB2BGR), imgsz=1024,
+                               conf=.25, device="cpu", verbose=False)[0]
+    except Exception as exc:
+        logger.warning("YOLO floorplan inference unavailable: %s", exc)
+        return [], []
+    names = getattr(model, "names", {})
+    openings, rooms = [], []
+    masks = result.masks.xy if result.masks is not None else []
+    x0, y0 = origin
+    for i, (box_coords, cls, conf) in enumerate(zip(result.boxes.xyxy.cpu().numpy(), result.boxes.cls.cpu().numpy(), result.boxes.conf.cpu().numpy())):
+        kind = str(names.get(int(cls), ""))
+        confidence = float(conf)
+        if kind in {"door", "window"}:
+            x1, y1, x2, y2 = map(float, box_coords)
+            openings.append({"kind": kind, "box": [x1 - x0, y1 - y0, x2 - x0, y2 - y0], "confidence": confidence})
+        elif kind == "space_region" and confidence >= .45 and i < len(masks):
+            points = np.asarray(masks[i], dtype=np.float32) - np.array([x0, y0], dtype=np.float32)
+            contour = cv2.approxPolyDP(points, max(2.0, min(image.shape[:2]) * .006), True).reshape(-1, 2)
+            if len(contour) >= 3:
+                polygon = Polygon(contour)
+                if not polygon.is_valid:
+                    polygon = polygon.buffer(0)
+                if polygon.geom_type == "MultiPolygon":
+                    polygon = max(polygon.geoms, key=lambda part: part.area)
+                if not polygon.is_empty and polygon.geom_type == "Polygon":
+                    rooms.append({"polygon": [list(point) for point in polygon.exterior.coords[:-1]],
+                                  "label": "", "confidence": confidence})
+    return openings, rooms
+
+
+def _fuse_room_candidates(base_rooms, advanced_rooms, yolo_rooms):
+    """Use FloorPlanNet regions as the room partition; other models corroborate it."""
+    base = [{"polygon": room.polygon, "label": "", "source": "floorplannet"} for room in base_rooms]
+    candidates = list(base)
+    # Raster2Graph and YOLO can restore a missing room only when their region
+    # falls outside existing FloorPlanNet rooms. Subregions inside a room often
+    # mark furniture/door symbols as separate spaces, so they must not split it.
+    supplements = ([{**room, "source": "raster2graph"} for room in (advanced_rooms or [])] +
+                   [{**room, "source": "yolo"} for room in (yolo_rooms or [])])
+    for room in supplements:
+        polygon = Polygon(room["polygon"])
+        if not polygon.is_valid:
+            polygon = polygon.buffer(0)
+        if polygon.is_empty or polygon.geom_type != "Polygon":
+            continue
+        covered = 0.0
+        for existing in candidates:
+            other = Polygon(existing["polygon"])
+            if not other.is_valid:
+                other = other.buffer(0)
+            if other.is_empty:
+                continue
+            covered = max(covered, polygon.intersection(other).area / max(1.0, polygon.area))
+        if covered < .22:
+            candidates.append({**room, "polygon": [list(point) for point in polygon.exterior.coords[:-1]]})
+    kept = []
+    for room in candidates:
+        polygon = Polygon(room["polygon"])
+        if not polygon.is_valid:
+            polygon = polygon.buffer(0)
+        if polygon.is_empty or polygon.geom_type != "Polygon":
+            continue
+        duplicate = False
+        for existing in kept:
+            other = Polygon(existing["polygon"])
+            if not other.is_valid:
+                other = other.buffer(0)
+            intersection = polygon.intersection(other).area
+            if intersection / max(1.0, min(polygon.area, other.area)) >= .72:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append({**room, "polygon": [list(point) for point in polygon.exterior.coords[:-1]]})
+    return kept
+
+
+def _apply_yolo_openings(geometry, detections) -> None:
+    """Project YOLO opening spans onto nearby parallel wall segments."""
+    if not detections or not geometry.walls:
+        return
+    from .plan_net.vectorize.geometry import Opening
+    openings = []
+    thickness = float(geometry.meta.get("wall_thickness_px", 8.0))
+    for index, detection in enumerate(detections):
+        x1, y1, x2, y2 = detection["box"]
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        horizontal = (x2 - x1) >= (y2 - y1)
+        span0, span1 = (x1, x2) if horizontal else (y1, y2)
+        half_width = max(1.0, (span1 - span0) / 2)
+        candidates = []
+        for wall in geometry.walls:
+            wall_horizontal = abs(wall.p2[0] - wall.p1[0]) >= abs(wall.p2[1] - wall.p1[1])
+            if wall_horizontal != horizontal:
+                continue
+            if horizontal:
+                axis, cross = wall.p1[1], cy
+                low, high = sorted((wall.p1[0], wall.p2[0]))
+                center_axis = cx
+            else:
+                axis, cross = wall.p1[0], cx
+                low, high = sorted((wall.p1[1], wall.p2[1]))
+                center_axis = cy
+            perpendicular = abs(axis - cross)
+            interval_gap = max(low - center_axis, center_axis - high, 0.0)
+            # A detected opening often lies exactly in a gap, so extrapolate its
+            # supporting wall line by the opening half-width before matching.
+            if perpendicular <= max(16.0, thickness * 4) and interval_gap <= half_width + thickness * 4:
+                candidates.append((perpendicular + interval_gap * .2, wall, axis))
+        if not candidates:
+            continue
+        _, wall, axis = min(candidates, key=lambda item: item[0])
+        if horizontal:
+            width, depth, angle = x2 - x1, y2 - y1, 0.0
+            low, high = sorted((wall.p1[0], wall.p2[0]))
+            wall.p1, wall.p2 = (min(low, x1), axis), (max(high, x2), axis)
+        else:
+            width, depth, angle = y2 - y1, x2 - x1, 90.0
+            low, high = sorted((wall.p1[1], wall.p2[1]))
+            wall.p1, wall.p2 = (axis, min(low, y1)), (axis, max(high, y2))
+        polygon = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+        openings.append(Opening(index, detection["kind"], polygon, (cx, cy), width, depth,
+                                angle, wall.id))
+    if openings:
+        geometry.openings = openings
 
 
 def _cluster_axis(values: list[float], tolerance: float) -> dict[float, float]:
@@ -221,6 +368,55 @@ def _room_polygon(poly: Polygon, tolerance: float) -> Polygon:
     return result
 
 
+
+def _align_window_room_boundaries(rooms, walls, openings):
+    """Remove mask steps at windows using the adjacent wall as evidence."""
+    wall_by_id = {wall["id"]: wall for wall in walls}
+    thicknesses = [wall["thickness"] for wall in walls if wall["thickness"] > .03]
+    tolerance = max(.06, min(.16, float(np.median(thicknesses)) * 1.35)) if thicknesses else .16
+    for room in rooms:
+        poly = _room_polygon(Polygon(room["polygon"]), tolerance)
+        for opening in openings:
+            if opening["kind"] != "window" or opening["wallId"] not in wall_by_id:
+                continue
+            wall = wall_by_id[opening["wallId"]]
+            start = np.array([wall["x1"], wall["z1"]], dtype=float)
+            end = np.array([wall["x2"], wall["z2"]], dtype=float)
+            direction = end - start
+            length = float(np.linalg.norm(direction))
+            if not length:
+                continue
+            along = 0 if abs(direction[0]) >= abs(direction[1]) else 1
+            across = 1 - along
+            sign = 1 if direction[along] >= 0 else -1
+            span = sorted((start[along] + sign * opening["offset"],
+                           start[along] + sign * (opening["offset"] + opening["width"])))
+            points = np.asarray(poly.exterior.coords[:-1], dtype=float).copy()
+            center_side = poly.centroid.coords[0][across] - start[across]
+            side = 1 if center_side >= 0 else -1
+            edges = []
+            for i, first in enumerate(points):
+                j = (i + 1) % len(points)
+                second = points[j]
+                if abs(first[across] - second[across]) > 1e-5:
+                    continue
+                if abs(first[across] - start[across]) > wall["thickness"] * 1.1:
+                    continue
+                lo, hi = sorted((first[along], second[along]))
+                if min(hi, span[1]) - max(lo, span[0]) > .01:
+                    edges.append((i, j, first[across]))
+            if len(edges) < 2:
+                continue
+            target = max(edges, key=lambda edge: side * (edge[2] - start[across]))[2]
+            for i, j, _ in edges:
+                points[i, across] = target
+                points[j, across] = target
+            aligned = Polygon(points).simplify(.001, preserve_topology=True)
+            if aligned.is_valid and aligned.geom_type == "Polygon" and aligned.area >= poly.area * .95:
+                poly = aligned
+        room["polygon"] = [list(point) for point in poly.exterior.coords[:-1]]
+
+
 def _wall_room_intervals(line: LineString, poly: Polygon, tolerance: float) -> list[tuple[float, float]]:
     start = np.asarray(line.coords[0], dtype=float)
     end = np.asarray(line.coords[-1], dtype=float)
@@ -262,6 +458,69 @@ def _wall_room_score(line: LineString, poly: Polygon, tolerance: float) -> float
         return 0.0
     return float(sum(hi - lo for lo, hi in _wall_room_intervals(line, poly, tolerance)) / line.length)
 
+
+def _merge_collinear_walls(walls: list[dict]) -> dict[str, str]:
+    """Join nearby collinear wall fragments while preserving opening gaps."""
+    if not walls:
+        return {}
+    alignment = .06
+    max_gap = .45
+    grouped = {True: [], False: []}
+    for wall in walls:
+        horizontal = abs(wall["x2"] - wall["x1"]) >= abs(wall["z2"] - wall["z1"])
+        if horizontal:
+            a, b = sorted((wall["x1"], wall["x2"]))
+            axis = (wall["z1"] + wall["z2"]) / 2
+        else:
+            a, b = sorted((wall["z1"], wall["z2"]))
+            axis = (wall["x1"] + wall["x2"]) / 2
+        grouped[horizontal].append((axis, a, b, wall))
+    remap = {}
+    for horizontal, entries in grouped.items():
+        entries.sort(key=lambda item: (item[0], item[1]))
+        lines = []
+        for axis, a, b, wall in entries:
+            group = next((g for g in reversed(lines)
+                          if abs(g[0] - axis) <= alignment and a <= g[2] + max_gap and b >= g[1] - max_gap), None)
+            if group is None:
+                lines.append([axis, a, b, [wall]])
+            else:
+                group[0] = float(np.mean([group[0], axis]))
+                group[1] = min(group[1], a)
+                group[2] = max(group[2], b)
+                group[3].append(wall)
+        for axis, a, b, parts in lines:
+            keeper = parts[0]
+            keeper["x1"], keeper["z1"], keeper["x2"], keeper["z2"] = (
+                (a, axis, b, axis) if horizontal else (axis, a, axis, b))
+            keeper["thickness"] = max(float(part["thickness"]) for part in parts)
+            owner_ids = list(dict.fromkeys(owner for part in parts for owner in part.get("roomIds", [])))
+            keeper["roomIds"] = owner_ids
+            for part in parts:
+                remap[part["id"]] = keeper["id"]
+                if part is not keeper:
+                    walls.remove(part)
+    return remap
+
+
+def _disjoint_room_polygons(spaces: list[dict], polygons: list[Polygon]) -> tuple[list[dict], list[Polygon]]:
+    """Assign each floor pixel to at most one room, prioritizing smaller rooms."""
+    accepted = []
+    resolved: dict[int, Polygon] = {}
+    for index in sorted(range(len(polygons)), key=lambda i: polygons[i].area):
+        polygon = polygons[index]
+        remainder = polygon.difference(unary_union(accepted)) if accepted else polygon
+        if remainder.is_empty:
+            continue
+        if remainder.geom_type == "MultiPolygon":
+            remainder = max(remainder.geoms, key=lambda part: part.area)
+        if remainder.geom_type != "Polygon":
+            continue
+        resolved[index] = remainder
+        accepted.append(remainder)
+    retained = [i for i in range(len(polygons)) if i in resolved]
+    return [spaces[i] for i in retained], [resolved[i] for i in retained]
+
 def build_room_topology(room_data: dict) -> dict:
     """Fuse room regions with the detected structural wall graph.
 
@@ -282,6 +541,8 @@ def build_room_topology(room_data: dict) -> dict:
     for space in spaces:
         poly = _room_polygon(Polygon(space["polygon"]), simplify_tolerance)
         polygons.append(poly)
+    spaces, polygons = _disjoint_room_polygons(spaces, polygons)
+    for space, poly in zip(spaces, polygons):
         space["polygon"] = [list(point) for point in poly.exterior.coords[:-1]]
     walls = []
     for old in existing_walls:
@@ -385,6 +646,7 @@ def floorplan(path: Path) -> dict:
     crop = image[y0:y1, x0:x1]
     predictor = load_plan_model()
     mask = predictor.predict(crop)
+    yolo_detections, yolo_rooms = _yolo_geometry(image, (x0, y0))
     processing = {
         "model": "floorplannet-lite",
         "classes": ["background", "wall", "room", "door", "window"],
@@ -396,12 +658,14 @@ def floorplan(path: Path) -> dict:
         "tta": bool(predictor.cfg.tta),
         "coverage": "full-crop",
         "predictor": getattr(predictor, "last_stats", {}),
+        "openingModel": "raqeeb-cctv-yolo11s-seg" if yolo_detections else "floorplannet-lite",
     }
     geometry = vectorize(
         mask,
         cfg=VectorizeConfig(min_room_area=800, min_opening_area=20),
         image_size=(crop.shape[1], crop.shape[0]),
     )
+    _apply_yolo_openings(geometry, yolo_detections)
     if not geometry.rooms:
         raise ValueError("未识别到房间，请使用清晰完整的户型图")
     sx = calibration.get("x", {}).get("metersPerPixel")
@@ -411,9 +675,8 @@ def floorplan(path: Path) -> dict:
     crop_bounds = box(0, 0, crop.shape[1], crop.shape[0])
     rooms = []
     advanced = _advanced_rooms(crop, geometry.rooms)
-    source_rooms = advanced if advanced is not None else [
-        {"polygon": room.polygon, "label": ""} for room in geometry.rooms
-    ]
+    source_rooms = _fuse_room_candidates(geometry.rooms, advanced, yolo_rooms)
+    source_rooms = _room_candidates_inside(source_rooms, geometry, crop.shape)
     for source in source_rooms:
         clipped = Polygon(source["polygon"]).intersection(crop_bounds)
         if clipped.is_empty or clipped.geom_type != "Polygon":
@@ -456,10 +719,15 @@ def floorplan(path: Path) -> dict:
         wall.update(x1=float(a[0]), z1=float(a[1]), x2=float(b[0]), z2=float(b[1]),
                     thickness=round(wall["thickness"] * float(np.mean(correction)), 2))
     openings = []
+    wall_id_map = _merge_collinear_walls(walls)
     for opening in geometry.openings:
         if opening.wall_id is None or opening.wall_id >= len(walls):
             continue
-        wall = walls[opening.wall_id]
+        original_wall_id = f"wall-{opening.wall_id}"
+        resolved_wall_id = wall_id_map.get(original_wall_id, original_wall_id)
+        wall = next((item for item in walls if item["id"] == resolved_wall_id), None)
+        if wall is None:
+            continue
         start = np.array([wall["x1"], wall["z1"]])
         end = np.array([wall["x2"], wall["z2"]])
         vector = end - start
@@ -478,6 +746,7 @@ def floorplan(path: Path) -> dict:
                          "wallId": wall["id"], "offset": offset, "width": width,
                          "sillHeight": .9 if opening.kind == "window" else 0,
                          "height": 1.2 if opening.kind == "window" else 2.1})
+    _align_window_room_boundaries(rooms, walls, openings)
     extent = np.max([np.asarray(p) for room in rooms for p in room["polygon"]], axis=0)
     wall_thickness = float(np.median([w["thickness"] for w in walls if w["thickness"] > .03])) if walls else None
     measured_width = float(measured[0]) if np.isfinite(measured[0]) else None
@@ -562,3 +831,4 @@ def _distance_to_segment(point, start, end):
         return float(np.linalg.norm(point - start))
     t = np.clip(float((point - start) @ vector) / length2, 0, 1)
     return float(np.linalg.norm(point - (start + vector * t)))
+

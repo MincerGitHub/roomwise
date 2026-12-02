@@ -128,3 +128,79 @@ def test_room_and_wall_rectification_produces_only_axis_aligned_edges():
                for a, b in zip(coords, coords[1:]))
     wall = _snap_axis(_Seg(0, 0, 2, 1, .12), 12)
     assert wall.y1 == wall.y2 or wall.x1 == wall.x2
+
+
+def test_room_topology_removes_overlapping_room_floor_polygons():
+    from shapely.geometry import Polygon
+    from roomwise.floorplan import build_room_topology
+
+    room = {
+        "width": 5, "depth": 4, "height": 2.7, "door": None, "windows": [],
+        "spaces": [
+            {"id": "small", "name": "卫生间", "polygon": [[0, 0], [2, 0], [2, 2], [0, 2]]},
+            {"id": "large", "name": "房间", "polygon": [[1.5, 0], [5, 0], [5, 4], [1.5, 4]]},
+        ],
+        "wallSegments": [], "openings": [],
+    }
+    result = build_room_topology(room)
+    small, large = [Polygon(space["polygon"]) for space in result["spaces"]]
+    assert small.intersection(large).area < 1e-6
+    assert abs(small.area - 4) < 1e-6
+    assert abs(large.area - 13) < 1e-6
+
+
+def test_collinear_wall_fragments_merge_but_large_door_gaps_remain():
+    from roomwise.floorplan import _merge_collinear_walls
+
+    walls = [
+        {"id": "a", "x1": 0, "z1": 0, "x2": 1, "z2": 0, "thickness": .12, "roomIds": ["r"]},
+        {"id": "b", "x1": 1.3, "z1": .02, "x2": 2, "z2": .02, "thickness": .12, "roomIds": ["r"]},
+        {"id": "c", "x1": 3, "z1": 0, "x2": 4, "z2": 0, "thickness": .12, "roomIds": ["r"]},
+    ]
+    remap = _merge_collinear_walls(walls)
+    assert len(walls) == 2
+    assert remap["a"] == remap["b"]
+    merged = next(wall for wall in walls if wall["id"] == "a")
+    assert (merged["x1"], merged["x2"]) == (0, 2)
+    assert remap["c"] == "c"
+
+
+def test_room_fusion_keeps_complete_regions_over_nested_model_predictions():
+    from types import SimpleNamespace
+    from roomwise.floorplan import _fuse_room_candidates
+
+    base = [SimpleNamespace(polygon=[[0, 0], [10, 0], [10, 8], [0, 8]]),
+            SimpleNamespace(polygon=[[10, 0], [14, 0], [14, 4], [10, 4]])]
+    fragments = [
+        {"polygon": [[1, 1], [4, 1], [4, 4], [1, 4]]},
+        {"polygon": [[2, 2], [8, 2], [8, 7], [2, 7]]},
+    ]
+    result = _fuse_room_candidates(base, None, fragments)
+    assert len(result) == 2
+    assert all(room["source"] == "floorplannet" for room in result)
+
+
+
+def test_exterior_filter_starts_outside_crop_when_wall_covers_corner():
+    from roomwise.floorplan import _room_candidates_inside
+    from roomwise.plan_net.vectorize.geometry import FloorPlanGeometry, Wall
+
+    walls = [Wall(0, (0, 0), (80, 0), 4), Wall(1, (80, 0), (80, 80), 4),
+             Wall(2, (80, 80), (0, 80), 4), Wall(3, (0, 80), (0, 0), 4)]
+    geometry = FloorPlanGeometry(width=120, height=120, walls=walls,
+                                 meta={"wall_thickness_px": 4})
+    rooms = [{"polygon": [[10, 10], [70, 10], [70, 70], [10, 70]]},
+             {"polygon": [[90, 90], [110, 90], [110, 110], [90, 110]]}]
+    assert _room_candidates_inside(rooms, geometry, (120, 120)) == rooms[:1]
+
+
+def test_window_mask_step_aligns_to_room_side_of_wall():
+    from roomwise.floorplan import _align_window_room_boundaries
+
+    rooms = [{"polygon": [[0, .2], [1, .2], [1, 0], [3, 0], [3, .2],
+                            [4, .2], [4, 3], [0, 3]]}]
+    walls = [{"id": "top", "x1": 0, "z1": 0, "x2": 4, "z2": 0, "thickness": .25}]
+    openings = [{"kind": "window", "wallId": "top", "offset": .8, "width": 2.4}]
+    _align_window_room_boundaries(rooms, walls, openings)
+    assert sorted(set(round(p[1], 3) for p in rooms[0]["polygon"])) == [.2, 3]
+    assert len(rooms[0]["polygon"]) == 4

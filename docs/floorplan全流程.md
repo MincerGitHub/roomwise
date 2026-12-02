@@ -9,6 +9,7 @@
   → mask 向量化
   → 可选 Raster2Graph 房间轮廓修正
   → 像素坐标转米制坐标
+  → 正交化、建立房间与共享墙体的拓扑
   → 生成全局结构 Room
   → 拆成多个局部 HouseRoom
   → 返回 Scene.house
@@ -17,7 +18,7 @@
 
 ## 1. 前端上传组件
 
-文件入口在 [`App.tsx:397`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx:397)。
+文件入口在 [`App.tsx:397`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx)。
 
 输入：
 
@@ -34,7 +35,7 @@ size
 binary content
 ```
 
-上传函数在 [`App.tsx:231`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx:231)。
+上传函数在 [`App.tsx:231`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx)。
 
 它构造：
 
@@ -61,7 +62,7 @@ Content-Type: multipart/form-data
 
 ## 2. 后端上传与文件落盘
 
-接口在 [`main.py:206`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py:206)。
+接口在 [`main.py:206`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py)。
 
 后端接受的扩展名：
 
@@ -80,7 +81,7 @@ Content-Type: multipart/form-data
 runtime/uploads/floorplans/<uuid>.<suffix>
 ```
 
-保存逻辑在 [`main.py:142`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py:142)。
+保存逻辑在 [`main.py:142`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py)。
 
 约束：
 
@@ -103,7 +104,7 @@ runtime/uploads/floorplans/<uuid>.png
 
 ## 3. 图片读取与预处理
 
-主函数在 [`floorplan.py:106`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:106)。
+主函数在 [`floorplan.py:106`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)。
 
 图片被读取为：
 
@@ -126,7 +127,7 @@ Image.open()
 ### 3.1 识别绘图区域
 
 组件：`drawing_bounds()`  
-文件：[`floorplan_preprocess.py:8`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_preprocess.py:8)
+文件：[`floorplan_preprocess.py:8`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_preprocess.py)
 
 输入：
 
@@ -173,7 +174,7 @@ crop = image[y0:y1, x0:x1]
 ## 4. OCR 与尺寸标注提取
 
 组件：`RapidOCR`  
-调用位置：[`floorplan.py:114`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:114)
+调用位置：[`floorplan.py:114`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)
 
 OCR 原始输出大致是：
 
@@ -203,7 +204,7 @@ OCR 原始输出大致是：
 ### 4.1 尺寸证据
 
 组件：`dimension_evidence()`  
-文件：[`floorplan_dimensions.py:10`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_dimensions.py:10)
+文件：[`floorplan_dimensions.py:10`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_dimensions.py)
 
 输入：
 
@@ -260,7 +261,7 @@ OCR 文本筛选：
 ### 4.2 尺度估计
 
 组件：`estimate_calibration()`  
-文件：[`floorplan_dimensions.py:54`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_dimensions.py:54)
+文件：[`floorplan_dimensions.py:54`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan_dimensions.py)
 
 它按 `x`、`y` 两个方向分别聚类比例：
 
@@ -300,7 +301,7 @@ x 缺失或 y 缺失
 
 模型加载位置：
 
-[`floorplan.py:21`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:21)
+[`floorplan.py:21`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)
 
 当前使用：
 
@@ -314,7 +315,7 @@ artifacts/models/floorplannet_lite.onnx
 5 类
 ```
 
-类别定义在 [`classes.py:19`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/classes.py:19)：
+类别定义在 [`classes.py:19`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/classes.py)：
 
 ```text
 0 background
@@ -357,7 +358,7 @@ load_plan_model().predict(crop)
 [N, 3, 512, 512]
 ```
 
-归一化公式在 [`transforms.py:91`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/transforms.py:91)：
+归一化公式在 [`transforms.py:91`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/transforms.py)：
 
 ```python
 x = image / 255
@@ -383,13 +384,9 @@ logits
 → 每个像素取 argmax
 ```
 
-`predict_proba()` 输出：
+`predict_proba()` 输出工作分辨率的概率图 `[5, H, W] float32` 及工作图相对于输入的缩放比例。
 
-```text
-[5, H, W] float32
-```
-
-`predict()` 最终输出：
+`predict()` 在默认配置下将类别图恢复到输入裁剪图分辨率，最终输出：
 
 ```text
 [H, W] uint8
@@ -401,14 +398,14 @@ logits
 0 / 1 / 2 / 3 / 4
 ```
 
-位置在 [`predictor.py:71`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/inference/predictor.py:71) 和 [`predictor.py:98`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/inference/predictor.py:98)。
+位置在 [`predictor.py:71`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/inference/predictor.py) 和 [`predictor.py:98`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/inference/predictor.py)。
 
 这个 mask 不会写入数据库，也不会直接返回前端。
 
 ## 6. mask 向量化
 
 组件：`vectorize()`  
-文件：[`vectorizer.py:390`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/vectorize/vectorizer.py:390)
+文件：[`vectorizer.py:390`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/vectorize/vectorizer.py)
 
 输入：
 
@@ -499,7 +496,7 @@ Room(
 )
 ```
 
-字段定义在 [`geometry.py:12`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/vectorize/geometry.py:12)。
+字段定义在 [`geometry.py:12`](D:/code/pythonProjects/roomwise/app/backend/roomwise/plan_net/vectorize/geometry.py)。
 
 示例：
 
@@ -589,7 +586,7 @@ Opening(
 ## 7. Raster2Graph 可选房间轮廓修正
 
 组件：`predict_rooms()`  
-文件：[`raster2graph.py:170`](D:/code/pythonProjects/roomwise/app/backend/roomwise/raster2graph.py:170)
+文件：[`raster2graph.py:170`](D:/code/pythonProjects/roomwise/app/backend/roomwise/raster2graph.py)
 
 它只修正房间轮廓和房间类别，不替代 FloorPlanNet 的墙体、门窗结果。
 
@@ -654,7 +651,7 @@ floorplannet-lite
 
 ## 8. 像素坐标转米制坐标
 
-转换位置在 [`floorplan.py:136`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:136)。
+转换位置在 [`floorplan.py:136`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)。
 
 坐标过程：
 
@@ -724,7 +721,7 @@ Three.js 坐标：
 
 ## 9. 最终全局 Room 结构
 
-`floorplan()` 返回的 `room_data` 在 [`floorplan.py:231`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:231)。
+`floorplan()` 返回的 `room_data` 在 [`floorplan.py:231`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)。
 
 结构形态：
 
@@ -739,6 +736,7 @@ Three.js 坐标：
   "wallSegments": [],
   "openings": [],
   "spaces": [],
+  "topology": {"version": 1, "roomBoundaries": [], "adjacency": [], "primaryRoomId": null, "selectionScores": []},
   "measurements": {},
   "referenceImageBounds": {},
   "source": "raster2graph-512+floorplannet"
@@ -756,7 +754,8 @@ Three.js 坐标：
     "x2": 8.44,
     "z2": 0.04,
     "thickness": 0.13,
-    "height": 2.7
+    "height": 2.7,
+    "roomIds": ["room-0"]
   }
 ]
 ```
@@ -826,7 +825,7 @@ Three.js 坐标：
 ## 10. `make_house()`：全局结构拆成多个房间
 
 组件：`make_house()`  
-文件：[`floorplan.py:233`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py:233)
+文件：[`floorplan.py:233`](D:/code/pythonProjects/roomwise/app/backend/roomwise/floorplan.py)
 
 输入：
 
@@ -856,8 +855,8 @@ room_data
 
 ```text
 wall
-→ 与房间 boundary.buffer(tolerance) 求交
-→ 取有效 LineString
+→ 按平行房间边界的投影区间截取
+→ 保留有效区间
 → 转成当前房间局部坐标
 ```
 
@@ -916,7 +915,7 @@ house.rooms[i].room：
 
 ## 11. 后端 `/floorplan/analyze` 响应
 
-接口返回位置在 [`main.py:227`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py:227)。
+接口返回位置在 [`main.py:227`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py)。
 
 响应形态：
 
@@ -944,15 +943,16 @@ house.rooms[i].room：
     ]
   },
   "activeRoomId": "room-2",
-  "source": "raster2graph-512+floorplannet"
+  "source": "raster2graph-512+floorplannet",
+  "processing": {}
 }
 ```
 
-`activeRoomId` 的选择规则：
+`processing` 包含本次识别的处理信息。`activeRoomId` 的选择规则：
 
 ```text
-优先选择名称为“客餐厅”的房间
-否则选择面积最大的房间
+按房间语义、面积、中心位置和邻接关系综合评分
+若没有匹配到主房间，则按包围盒面积选择
 ```
 
 所以响应里的：
@@ -971,7 +971,7 @@ house.structure
 
 ## 12. 前端 Scene 状态
 
-前端收到响应后，在 [`App.tsx:231`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx:231) 合并成：
+前端收到响应后，在 [`App.tsx:231`](D:/code/pythonProjects/roomwise/app/frontend/src/App.tsx) 合并成：
 
 ```json
 {
@@ -1027,7 +1027,7 @@ overviewMode = true
 ## 13. 2D 校对编辑器
 
 组件：`FloorplanEditor`  
-文件：[`FloorplanEditor.tsx:25`](D:/code/pythonProjects/roomwise/app/frontend/src/FloorplanEditor.tsx:25)
+文件：[`FloorplanEditor.tsx:25`](D:/code/pythonProjects/roomwise/app/frontend/src/FloorplanEditor.tsx)
 
 输入：
 
@@ -1058,7 +1058,7 @@ openings 线段
 可拖动墙体端点
 ```
 
-渲染位置在 [`FloorplanEditor.tsx:84`](D:/code/pythonProjects/roomwise/app/frontend/src/FloorplanEditor.tsx:84)。
+渲染位置在 [`FloorplanEditor.tsx:84`](D:/code/pythonProjects/roomwise/app/frontend/src/FloorplanEditor.tsx)。
 
 编辑器的操作会修改以下字段：
 
@@ -1140,11 +1140,11 @@ class FloorplanUpdate:
     original: Room
 ```
 
-定义在 [`schemas.py:136`](D:/code/pythonProjects/roomwise/app/backend/roomwise/schemas.py:136)。
+定义在 [`schemas.py:136`](D:/code/pythonProjects/roomwise/app/backend/roomwise/schemas.py)。
 
 ### 14.1 仅整体缩放
 
-后端在 [`main.py:237`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py:237) 比较：
+后端在 [`main.py:237`](D:/code/pythonProjects/roomwise/app/backend/roomwise/main.py) 比较：
 
 ```text
 墙体 ID 是否完全一致
@@ -1167,7 +1167,7 @@ reconcile_spaces(room)
 → make_house(reconciled_room)
 ```
 
-`reconcile_spaces()` 重新根据墙体线生成房间面，并尝试保留原有 `spaces` 的 ID 和名称。
+`reconcile_spaces()` 根据现有拓扑中的房间墙环生成房间面；标记为未闭合的空间保留原轮廓。之后重新计算墙体归属和房间邻接关系。
 
 响应仍是：
 
@@ -1192,7 +1192,7 @@ reconcile_spaces(room)
 
 当前没有把墙体导出为独立的 GLB 或 mesh 文件。
 
-三维模型是在前端运行时由 Three.js 根据 `Room` 生成的，主要逻辑在 [`SceneView.tsx:121`](D:/code/pythonProjects/roomwise/app/frontend/src/SceneView.tsx:121)。
+三维模型是在前端运行时由 Three.js 根据 `Room` 生成的，主要逻辑在 [`SceneView.tsx:121`](D:/code/pythonProjects/roomwise/app/frontend/src/SceneView.tsx)。
 
 输入：
 
@@ -1240,9 +1240,9 @@ Window：
 户型图 → 独立建筑 mesh 文件
 ```
 
-## 16. 当前一次真实识别结果
+## 16. 一次历史识别结果
 
-用当前运行时最新上传户型图复现得到：
+此前一次识别结果示例如下；不同输入或重新识别的结果可能不同：
 
 ```json
 {
@@ -1314,3 +1314,81 @@ Raster2Graph 与 FloorPlanNet 的房间匹配分数
 ```
 
 这也是当前排查“原图、墙体、房间轮廓为什么不一致”时，需要重新运行模型或增加中间结果导出的原因。
+
+## 18. 当前实现补充：正交化、墙体归属与预览贴合
+
+以下说明结构生成、编辑和预览中的几何规则。
+
+### 18.1 生成阶段的正交化
+
+`vectorize()` 对墙体中心线执行轴向吸附：每条墙体根据主方向投影为水平或竖直线段，再进行共线合并和 T/L 连接修正。房间轮廓也经过 `orthogonalize()`，斜边和弧形近似为矩形或矩形拼接的正交轮廓。
+
+因此当前结构约束是：
+
+```text
+墙体：只允许 x 或 z 方向变化
+房间轮廓：只保留水平、竖直边
+```
+
+这一步发生在米制坐标生成之前，属于结构生成规则，不是只在前端显示时修正。
+
+### 18.2 墙体与房间的归属
+
+`build_room_topology()` 先用房间轮廓边界与墙体中心线的覆盖长度计算归属分数：
+
+```text
+墙体覆盖某房间边界达到阈值
+→ roomIds 包含该房间
+
+同一墙体覆盖多个房间边界
+→ roomIds 同时包含多个房间
+```
+
+`topology.roomBoundaries` 保存每个房间相关的墙体 ID，`topology.adjacency` 保存房间之间的共享墙体、共享长度和轮廓间距。
+
+`make_house()` 再将全局墙体按房间边界裁剪为局部墙段，并重新绑定局部门窗。一个全局墙体可能在不同局部房间中出现多个裁剪副本。
+
+### 18.3 墙体端点编辑
+
+`FloorplanEditor` 的选择模式下，选中墙体会显示端点手柄：
+
+```text
+水平墙端点 → 只能沿 x 方向拖动
+竖直墙端点 → 只能沿 z 方向拖动
+```
+
+拖动端点时，编辑器会沿正交墙体连接关系传播坐标变化，保持相交墙段连接。拖动墙体主体则平移相连的同向墙段，并调整交叉墙端点。新增墙体同样会将第二个点投影到水平或竖直方向。
+
+### 18.4 编辑保存与空间重建
+
+编辑器保存全局 `Room` 到 `POST /api/floorplan/rooms`。后端先判断是否只是整体缩放：
+
+```text
+墙体 ID 不变
+且坐标只按 width/depth 比例变化
+→ 直接 make_house()
+```
+
+如果发生真实墙体编辑：
+
+```text
+reconcile_spaces()
+→ 根据 topology.roomBoundaries 重新 polygonize 墙环
+→ 保留未闭合开放空间的原 polygon
+→ 重新 build_room_topology()
+→ make_house()
+```
+
+已标记为闭合的房间若墙环不完整、无法生成面积大于 0.25 平方米的面，或在存在多个候选面时与原房间交集不超过 0.05 平方米，会返回对应的错误。是否闭合由拓扑中的 `closed` 字段决定。
+
+### 18.5 Three.js 单房间预览的墙地贴合
+
+Three.js 运行时渲染前，`SceneView.tsx` 调用 `alignRoomWalls()`：
+
+1. 将靠近房间 polygon 边界的墙体中心线匹配到对应边；
+2. 根据轮廓方向和墙厚，将中心线偏向房间外侧半个墙厚，使墙内侧贴合地面边界；
+3. 对相交的水平、竖直墙段补齐端点，避免不同墙厚在转角处留下缝；
+4. 墙体底部向地面下嵌入约 2 cm，减少墙地接缝；
+5. 端点存在门洞时保留洞口，不补齐该端点。
+
+这套处理同时用于俯视和三维视图。它只修正预览几何，不回写识别结果中的 `wallSegments`。

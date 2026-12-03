@@ -4,6 +4,12 @@ from copy import deepcopy
 
 
 CATALOG = [
+    {"category": "kitchen_counter", "label": "厨房地柜", "width": .9, "depth": .6, "height": .88},
+    {"category": "kitchen_sink", "label": "厨房水槽", "width": .9, "depth": .6, "height": .88},
+    {"category": "stove", "label": "灶台", "width": .75, "depth": .6, "height": .88},
+    {"category": "bathroom_sink", "label": "洗手台", "width": .6, "depth": .5, "height": .85},
+    {"category": "toilet", "label": "马桶", "width": .42, "depth": .7, "height": .76},
+    {"category": "shower", "label": "淋浴区", "width": .8, "depth": .8, "height": 2.05},
     {"category": "double_bed", "label": "双人床", "width": 1.8, "depth": 2.0, "height": .55},
     {"category": "single_bed", "label": "单人床", "width": 1.0, "depth": 2.0, "height": .55},
     {"category": "kids_bed", "label": "儿童床", "width": 1.0, "depth": 1.8, "height": .5},

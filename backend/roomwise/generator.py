@@ -262,7 +262,7 @@ def _dependent_placements(item, scene, original, placed, rng):
         preference = relative[-1]
         target = next((candidate for candidate in placed if candidate["id"] == preference.get("targetId")), None)
         if target is not None:
-            yield from relative_position_placements(item, target, preference)
+            yield from relative_position_placements(item, target, preference, scene["room"])
         if not preference.get("required"):
             yield from _placements(item, scene["room"], rng, scene.get("preferences", []))
         return
@@ -407,6 +407,14 @@ def _constraint_rule_candidate(original, rng, anchor_strength, budget):
                 item[key] = by_id[item["id"]][key]
         assert_invariants(original, result)
         return result
+    assignments = bedside_assignments(original)
+    # A requested floor lamp shares the bed head with any existing table.
+    # Search that group together before sequential placement consumes the narrow
+    # remaining space. The template independently verifies all explicit requests.
+    if any(item["category"] == "floor_lamp" and item["id"] in assignments for item in original["items"]):
+        grouped = functional_template(original, rng, budget)
+        if grouped is not None:
+            return grouped
     room = original["room"]
     preferences = original.get("preferences", [])
     items = {item["id"]: item for item in original["items"]}

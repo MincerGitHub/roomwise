@@ -11,6 +11,7 @@ import math
 from .geometry import footprint
 
 BEDS = {"double_bed", "single_bed", "kids_bed"}
+BEDSIDE_ITEMS = {"nightstand", "floor_lamp"}
 MAX_SIDE_GAP = .35
 HEAD_TOLERANCE = .30
 
@@ -21,14 +22,14 @@ def bedside_assignments(scene, original=None):
     beds = [item for item in items.values() if item["category"] in BEDS]
     assignments = {}
     for stand in items.values():
-        if stand["category"] != "nightstand":
+        if stand["category"] not in BEDSIDE_ITEMS:
             continue
         preferences = [preference for preference in scene.get("preferences", [])
                        if preference["kind"] == "bedside" and preference["itemId"] == stand["id"]]
         preference = next((p for p in preferences if p.get("required")), preferences[0] if preferences else None)
         if preference:
             assignments[stand["id"]] = {**preference, "side": preference.get("side") or "either", "source": "explicit"}
-        elif beds:
+        elif beds and stand["category"] == "nightstand":
             before = reference.get(stand["id"], stand)
             bed = min(beds, key=lambda bed: math.dist((before["x"], before["z"]),
                       (reference.get(bed["id"], bed)["x"], reference.get(bed["id"], bed)["z"])))
@@ -41,8 +42,8 @@ def evaluate_bedside_preference(item, bed, preference):
     base = {"kind": "bedside", "itemId": preference["itemId"], "targetId": preference.get("targetId"),
             "side": preference.get("side") or "either", "required": bool(preference.get("required")),
             "satisfied": False, "metrics": {}, "message": ""}
-    if not item or not bed or item.get("category") != "nightstand" or bed.get("category") not in BEDS:
-        return {**base, "message": "床头柜关系没有找到对应的床头柜或床。"}
+    if not item or not bed or item.get("category") not in BEDSIDE_ITEMS or bed.get("category") not in BEDS:
+        return {**base, "message": "床头关系没有找到对应的床头柜、落地灯或床。"}
     angle = math.radians(bed.get("rotation", 0))
     c, s = math.cos(angle), math.sin(angle)
     dx, dz = item["x"] - bed["x"], item["z"] - bed["z"]
@@ -81,17 +82,17 @@ def evaluate_bedside_groups(scene, original=None):
         check["source"] = preference["source"]
         check["blocking"] = bool(preference.get("required")) or not stand.get("locked")
         if stand.get("locked") and not check["satisfied"]:
-            check["message"] += "床头柜已锁定，未自动移动；请解锁或调整床的位置。"
+            check["message"] += f"{stand['label']}已锁定，未自动移动；请解锁或调整床的位置。"
         checks.append(check)
     # Two tables should not both claim the same head side of one bed. Extra
     # owned stands are retained; failure is reported instead of deleting one.
     occupied = {}
     for check in checks:
         if check["satisfied"]:
-            slot = check["targetId"], check["actualSide"]
+            slot = check["targetId"], check["actualSide"], items[check["itemId"]]["category"]
             if slot in occupied:
                 check["satisfied"] = False
-                check["message"] += "同一床侧已有另一件床头柜。"
+                check["message"] += "同一床侧已有另一件同类床头家具。"
             else:
                 occupied[slot] = check["itemId"]
     unsatisfied = [check for check in checks if not check["satisfied"] and check["blocking"]]
@@ -107,13 +108,21 @@ def bedside_placements(stand, bed, side="either"):
     sides = (-1, 1) if side in (None, "either") else (-1,) if side == "left" else (1,)
     angle = math.radians(bed.get("rotation", 0))
     c, s = math.cos(angle), math.sin(angle)
+    turns = (0, 90, 180, 270) if stand["category"] == "floor_lamp" else (0,)
+    gaps = (.08, .16, .28, .03) if stand["category"] == "floor_lamp" else (.08, .16, .28)
+    # Cover the existing accepted alignment interval, including its edges.
+    # A lamp can stand behind a table on the same side without occupying the
+    # table's front-use area. No acceptance tolerance is relaxed here.
+    alignments = (.08, .18, -.08, .38, -.22)
     for sign in sides:
-        for gap in (.08, .16, .28):
-            for along in (.08, .18, -.08):
-                local_x = sign * (bed["width"] / 2 + stand["width"] / 2 + gap)
-                local_z = -bed["depth"] / 2 + stand["depth"] / 2 + along
-                yield {**stand, "x": bed["x"] + c * local_x + s * local_z,
-                       "z": bed["z"] - s * local_x + c * local_z, "rotation": bed.get("rotation", 0)}
+        for turn in turns:
+            cross, along_span = (stand["depth"], stand["width"]) if turn % 180 else (stand["width"], stand["depth"])
+            for gap in gaps:
+                for along in alignments:
+                    local_x = sign * (bed["width"] / 2 + cross / 2 + gap)
+                    local_z = -bed["depth"] / 2 + along_span / 2 + along
+                    yield {**stand, "x": bed["x"] + c * local_x + s * local_z,
+                           "z": bed["z"] - s * local_x + c * local_z, "rotation": (bed.get("rotation", 0)+turn)%360}
 
 
 def bed_placements_for_locked_stands(bed, stands):

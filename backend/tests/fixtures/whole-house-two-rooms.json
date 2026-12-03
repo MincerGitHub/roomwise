@@ -1,0 +1,485 @@
+{
+  "id": "house-demo",
+  "name": "House Demo",
+  "version": 0,
+  "room": {
+    "width": 4.0,
+    "depth": 4.0,
+    "height": 2.7,
+    "polygon": [
+      [
+        4.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        4.0
+      ],
+      [
+        4.0,
+        4.0
+      ]
+    ],
+    "referenceImageUrl": null,
+    "door": {
+      "wall": "west",
+      "offset": 1.6,
+      "width": 0.9,
+      "clearance": 0.9
+    },
+    "windows": [],
+    "wallSegments": [
+      {
+        "id": "south-part-0",
+        "x1": 0.0,
+        "z1": 0.0,
+        "x2": 4.0,
+        "z2": 0.0,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "north-part-1",
+        "x1": 4.0,
+        "z1": 4.0,
+        "x2": 0.0,
+        "z2": 4.0,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "west-part-0",
+        "x1": 0.0,
+        "z1": 4.0,
+        "x2": 0.0,
+        "z2": 0.0,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "middle-part-0",
+        "x1": 4.0,
+        "z1": 0.0,
+        "x2": 4.0,
+        "z2": 4.0,
+        "thickness": 0.12,
+        "height": 2.7
+      }
+    ],
+    "openings": [
+      {
+        "id": "entry",
+        "kind": "door",
+        "wallId": "west-part-0",
+        "offset": 1.5,
+        "width": 0.9,
+        "sillHeight": 0.0,
+        "height": 2.1
+      },
+      {
+        "id": "between",
+        "kind": "door",
+        "wallId": "middle-part-0",
+        "offset": 1.5,
+        "width": 0.9,
+        "sillHeight": 0.0,
+        "height": 2.1
+      }
+    ],
+    "spaces": [],
+    "measurements": null
+  },
+  "items": [
+    {
+      "id": "lamp-0",
+      "label": "lamp",
+      "category": "floor_lamp",
+      "width": 0.45,
+      "depth": 0.45,
+      "height": 1.5,
+      "x": 2.0,
+      "z": 2.0,
+      "rotation": 0.0,
+      "locked": false,
+      "keep": true,
+      "source": "brought",
+      "assetUrl": null,
+      "photoUrl": null
+    }
+  ],
+  "preferences": [],
+  "house": {
+    "structure": {
+      "width": 8.0,
+      "depth": 4.0,
+      "height": 2.7,
+      "polygon": null,
+      "referenceImageUrl": null,
+      "door": null,
+      "windows": [],
+      "wallSegments": [
+        {
+          "id": "south-part-0",
+          "x1": 0.0,
+          "z1": 0.0,
+          "x2": 4.0,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "south-part-1",
+          "x1": 4.0,
+          "z1": 0.0,
+          "x2": 8.0,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "east-part-0",
+          "x1": 8.0,
+          "z1": 0.0,
+          "x2": 8.0,
+          "z2": 4.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "north-part-0",
+          "x1": 8.0,
+          "z1": 4.0,
+          "x2": 4.0,
+          "z2": 4.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "north-part-1",
+          "x1": 4.0,
+          "z1": 4.0,
+          "x2": 0.0,
+          "z2": 4.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "west-part-0",
+          "x1": 0.0,
+          "z1": 4.0,
+          "x2": 0.0,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "middle-part-0",
+          "x1": 4.0,
+          "z1": 0.0,
+          "x2": 4.0,
+          "z2": 4.0,
+          "thickness": 0.12,
+          "height": 2.7
+        }
+      ],
+      "openings": [
+        {
+          "id": "entry",
+          "kind": "door",
+          "wallId": "west-part-0",
+          "offset": 1.5,
+          "width": 0.9,
+          "sillHeight": 0.0,
+          "height": 2.1
+        },
+        {
+          "id": "between",
+          "kind": "door",
+          "wallId": "middle-part-0",
+          "offset": 1.5,
+          "width": 0.9,
+          "sillHeight": 0.0,
+          "height": 2.1
+        }
+      ],
+      "spaces": [
+        {
+          "id": "living",
+          "name": "living",
+          "polygon": [
+            [
+              4.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.0
+            ],
+            [
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        {
+          "id": "bedroom",
+          "name": "bedroom",
+          "polygon": [
+            [
+              8.0,
+              0.0
+            ],
+            [
+              4.0,
+              0.0
+            ],
+            [
+              4.0,
+              4.0
+            ],
+            [
+              8.0,
+              4.0
+            ]
+          ]
+        }
+      ],
+      "measurements": null
+    },
+    "rooms": [
+      {
+        "id": "living",
+        "name": "living",
+        "originX": 0.0,
+        "originZ": 0.0,
+        "room": {
+          "width": 4.0,
+          "depth": 4.0,
+          "height": 2.7,
+          "polygon": [
+            [
+              4.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.0
+            ],
+            [
+              4.0,
+              4.0
+            ]
+          ],
+          "referenceImageUrl": null,
+          "door": {
+            "wall": "west",
+            "offset": 1.6,
+            "width": 0.9,
+            "clearance": 0.9
+          },
+          "windows": [],
+          "wallSegments": [
+            {
+              "id": "south-part-0",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 4.0,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "north-part-1",
+              "x1": 4.0,
+              "z1": 4.0,
+              "x2": 0.0,
+              "z2": 4.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "west-part-0",
+              "x1": 0.0,
+              "z1": 4.0,
+              "x2": 0.0,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "middle-part-0",
+              "x1": 4.0,
+              "z1": 0.0,
+              "x2": 4.0,
+              "z2": 4.0,
+              "thickness": 0.12,
+              "height": 2.7
+            }
+          ],
+          "openings": [
+            {
+              "id": "entry",
+              "kind": "door",
+              "wallId": "west-part-0",
+              "offset": 1.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            },
+            {
+              "id": "between",
+              "kind": "door",
+              "wallId": "middle-part-0",
+              "offset": 1.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            }
+          ],
+          "spaces": [],
+          "measurements": null
+        },
+        "items": [
+          {
+            "id": "lamp-0",
+            "label": "lamp",
+            "category": "floor_lamp",
+            "width": 0.45,
+            "depth": 0.45,
+            "height": 1.5,
+            "x": 2.0,
+            "z": 2.0,
+            "rotation": 0.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          }
+        ],
+        "preferences": []
+      },
+      {
+        "id": "bedroom",
+        "name": "bedroom",
+        "originX": 4.0,
+        "originZ": 0.0,
+        "room": {
+          "width": 4.0,
+          "depth": 4.0,
+          "height": 2.7,
+          "polygon": [
+            [
+              4.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.0
+            ],
+            [
+              4.0,
+              4.0
+            ]
+          ],
+          "referenceImageUrl": null,
+          "door": {
+            "wall": "west",
+            "offset": 1.5,
+            "width": 0.9,
+            "clearance": 0.9
+          },
+          "windows": [],
+          "wallSegments": [
+            {
+              "id": "south-part-1",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 4.0,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "east-part-0",
+              "x1": 4.0,
+              "z1": 0.0,
+              "x2": 4.0,
+              "z2": 4.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "north-part-0",
+              "x1": 4.0,
+              "z1": 4.0,
+              "x2": 0.0,
+              "z2": 4.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "middle-part-0",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 0.0,
+              "z2": 4.0,
+              "thickness": 0.12,
+              "height": 2.7
+            }
+          ],
+          "openings": [
+            {
+              "id": "between",
+              "kind": "door",
+              "wallId": "middle-part-0",
+              "offset": 1.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            }
+          ],
+          "spaces": [],
+          "measurements": null
+        },
+        "items": [
+          {
+            "id": "lamp-1",
+            "label": "lamp",
+            "category": "floor_lamp",
+            "width": 0.45,
+            "depth": 0.45,
+            "height": 1.5,
+            "x": 2.0,
+            "z": 2.0,
+            "rotation": 0.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          }
+        ],
+        "preferences": []
+      }
+    ],
+    "entryOpeningId": "entry"
+  },
+  "activeRoomId": "living"
+}

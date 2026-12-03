@@ -24,7 +24,16 @@ ALIASES = {
     "sofa": ["沙发"], "stool": ["凳子", "凳"], "table": ["餐桌", "桌子"],
     "tv_stand": ["电视柜"], "wardrobe": ["衣柜"], "rug": ["地毯"],
     "storage_box": ["收纳箱", "箱子", "纸箱"],
+    "floor_lamp": ["落地灯"],
 }
+
+
+def _reference_names(item):
+    # Library labels carry a source prefix, which people omit in conversation.
+    # Keep descriptive words (white shade, blue back, etc.) for disambiguation.
+    label = item["label"]
+    short_label = re.split(r"[·•]", label, maxsplit=1)[-1].strip()
+    return tuple(dict.fromkeys(name for name in [item["id"], label, short_label, *ALIASES.get(item["category"], [])] if name))
 
 
 def _references(clause, items, selected_id=None, plural=False):
@@ -36,7 +45,7 @@ def _references(clause, items, selected_id=None, plural=False):
     # not suppress a category in another (旧双人床和书桌 means both objects).
     matched_aliases = []
     for i in items:
-        names = [i["id"], i["label"]] + ALIASES.get(i["category"], [])
+        names = _reference_names(i)
         for alias in set(names):
             for match in re.finditer(re.escape(alias), clause):
                 matched_aliases.append((match.start(), match.end(), alias, i))
@@ -156,7 +165,7 @@ def is_bedside_only_command(text):
 
 def is_window_only_command(text, scene, selected_id=None):
     """A complete basic window request, without dropping any other condition."""
-    names = {name for item in scene["items"] for name in (item["id"], item["label"])}
+    names = {name for item in scene["items"] for name in _reference_names(item)}
     names.update(name for aliases in ALIASES.values() for name in aliases)
     if selected_id:
         names.update(("它", "这个", "这件", "该家具", "选中的家具"))
@@ -210,7 +219,7 @@ def _relative_reference_matches(reference, item, selected_id=None, subject=False
             return True
     else:
         reference = re.sub(r"的$", "", reference).strip()
-    return reference in (item["id"], item["label"], *ALIASES.get(item["category"], []))
+    return reference in _reference_names(item)
 
 
 def _wall_exemption(clause):
@@ -278,19 +287,19 @@ def _bedside_objects(scene, syntax, selected_id):
     selected_reference = any(word in syntax["subject"] for word in ("选中", "这个", "这件", "它", "该家具"))
     matches = direct if len(direct) == 1 else _references(syntax["subject"], scene["items"], selected_id) if selected_reference else direct
     if len(matches) != 1:
-        return None, None, _clarify(scene, matches, "床头柜摆放")
+        return None, None, _clarify(scene, matches, "床头家具摆放")
     item = matches[0]
-    names = [item["id"], item["label"], *ALIASES.get(item["category"], [])]
+    names = _reference_names(item)
     reference = re.sub(r"^(?:选中的|选中|这个|这件|该)", "", syntax["subject"]).strip()
     if reference not in names and not (selected_id == item["id"] and reference in ("", "它", "家具")):
-        return None, None, _reply(scene, "unsupported", "床头柜要求中还有未识别的内容，本次未修改；请分步说明摆放和其他要求。")
-    if item["category"] != "nightstand":
-        return None, None, _reply(scene, "clarify", "当前床头关系只支持床头柜，请明确一件床头柜。本次未修改。")
+        return None, None, _reply(scene, "unsupported", "床头摆放要求中还有未识别的内容，本次未修改；请分步说明摆放和其他要求。")
+    if item["category"] not in {"nightstand", "floor_lamp"}:
+        return None, None, _reply(scene, "clarify", "当前床头侧摆放支持床头柜和落地灯，请明确一件家具。本次未修改。")
     beds = [other for other in scene["items"] if other["category"] in ("double_bed", "single_bed", "kids_bed")]
     target_text = syntax["target"].strip()
-    targets = [bed for bed in beds if target_text in (bed["id"], bed["label"], *ALIASES.get(bed["category"], []))] if target_text else beds
+    targets = [bed for bed in beds if target_text in _reference_names(bed)] if target_text else beds
     if len(targets) != 1:
-        return None, None, _reply(scene, "clarify", "请明确床头柜对应哪张床；没有床时请先录入，有多张床时请写出床的完整名称或 ID。本次未修改。",
+        return None, None, _reply(scene, "clarify", "请明确床头摆放对应哪张床；没有床时请先录入，有多张床时请写出床的完整名称或 ID。本次未修改。",
                                    bedOptions=[{"id": bed["id"], "label": bed["label"]} for bed in beds])
     return item, targets[0], None
 

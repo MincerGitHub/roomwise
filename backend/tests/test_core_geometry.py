@@ -83,11 +83,11 @@ def test_cabinet_door_clearance_zone_follows_front_rotation(rotation, point):
 
 def test_cabinet_door_clearance_rejects_a_blocking_nightstand_but_allows_side_neighbour():
     wardrobe = item(id="wardrobe", label="衣柜", category="wardrobe", width=1.8, depth=.6, height=2.1,
-                     x=2.5, z=3.7, rotation=180.)
+                     x=2.5, z=2.7, rotation=180.)
     blocking = item(id="blocking-stand", label="床头柜", category="nightstand", width=.5, depth=.45,
-                    x=2.5, z=3.1)
+                    x=2.5, z=2.1)
     side = item(id="side-stand", label="侧边床头柜", category="nightstand", width=.5, depth=.45,
-                x=3.75, z=3.1)
+                x=3.75, z=2.1)
 
     validation = validate_scene(scene_with([wardrobe, blocking]))
 

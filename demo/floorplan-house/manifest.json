@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "preset": "floorplan-house-demo",
+  "assets": [
+    {
+      "itemId": "sofa-1",
+      "file": "91fcbeb0b323418cb3bfcaccc5274597.glb",
+      "bytes": 3554792,
+      "sha256": "a31cdeac24c45c4a59f4104863142fa17ce5faf6b0254114f980b51e0c472617"
+    }
+  ],
+  "referenceImage": {
+    "file": "4e12a82e57a0a5a9fbe5890be64eb7cd.png",
+    "bytes": 19759,
+    "sha256": "4e12a82e57a0a5a9fbe5890be64eb7cd9499179400d9b18ed65ebfd5a31e7f58"
+  }
+}

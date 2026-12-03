@@ -21,10 +21,11 @@ type Props=Omit<ComponentProps<typeof SceneView>,'top'|'editable'|'inside'|'onTo
  checks:ReactNode;
  busy:boolean;
  applyDisabled:boolean;
+ readOnly?:boolean;
  children:ReactNode;
 };
 
-export default function RoomPreview({candidate,candidates,selected,status,valid,canUndo,onUndo,onClose,fullscreen,onToggleFullscreen,onCheck,onSwitch,onApply,checks,busy,applyDisabled,children,onEditRoom,...sceneProps}:Props){
+export default function RoomPreview({candidate,candidates,selected,status,valid,canUndo,onUndo,onClose,fullscreen,onToggleFullscreen,onCheck,onSwitch,onApply,checks,busy,applyDisabled,readOnly,children,onEditRoom,...sceneProps}:Props){
  const stageRef=useRef<HTMLElement>(null);
  const [top,setTop]=useState(false);
  const [inside,setInside]=useState(false);
@@ -33,9 +34,9 @@ export default function RoomPreview({candidate,candidates,selected,status,valid,
  return <section className="room-preview" aria-labelledby="room-preview-title">
   <div className={`preview-layout ${candidate?'has-candidates':''}`}>
    <header className="preview-banner">
-    <h2 id="room-preview-title">{candidate?`方案 ${activeIndex+1}`:'房间预览'}</h2>
+    <h2 id="room-preview-title">{candidate?`${candidate.scope==='house'?'全屋方案':'方案'} ${activeIndex+1}`:readOnly?'全屋预览':'房间预览'}</h2>
     <div className="preview-header-actions">
-     {candidate&&<><button className="btn quiet" onClick={onClose}><X size={16}/>返回当前布局</button><button className="btn primary" disabled={busy||applyDisabled} onClick={()=>onApply(candidate)}><Check size={16}/>应用此方案</button></>}
+     {candidate&&<><button className="btn quiet" disabled={busy} onClick={onClose}><X size={16}/>{candidate.scope==='house'?'返回当前全屋':'返回当前布局'}</button><button className="btn primary" disabled={busy||applyDisabled} onClick={()=>onApply(candidate)}><Check size={16}/>{candidate.scope==='house'?'应用全屋方案':candidate.scope==='room'?'应用当前房间方案':'应用此方案'}</button></>}
      <button className="btn quiet" aria-label={fullscreen?'退出全屏':'全屏预览'} aria-pressed={fullscreen} onClick={onToggleFullscreen}>{fullscreen?<Minimize2 size={17}/>:<Expand size={17}/>}<span>{fullscreen?'退出全屏':'全屏'}</span></button>
     </div>
    </header>
@@ -52,7 +53,7 @@ export default function RoomPreview({candidate,candidates,selected,status,valid,
      </div>
     </div>
     <Suspense fallback={<p className="preview-loading" role="status">正在加载三维视图…</p>}>
-     <SceneView {...sceneProps} top={top} editable={!candidate} inside={inside} onToggleInside={()=>setInside(!inside)} onEditRoom={onEditRoom}/>
+     <SceneView {...sceneProps} top={top} cutaway={!readOnly} editable={!candidate&&!readOnly} inside={inside} onToggleInside={()=>setInside(!inside)} onEditRoom={onEditRoom}/>
     </Suspense>
     {selected&&<div className="selected-label">{selected.label}{selected.locked&&<LockKeyhole size={14} aria-label="已锁定"/>}</div>}
     {!candidate&&<div className={`canvas-validation ${valid?'ok':''}`}><span className="status-dot"/>{status}<button onClick={onCheck}>查看检查<ChevronRight size={13}/></button></div>}

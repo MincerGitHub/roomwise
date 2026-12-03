@@ -79,7 +79,9 @@ def _groups(items, assignments=None, pairs=None, independent_ids=()):
         # With several beds, a stand belongs to its closest existing bed.
         stands = [stand for stand in stands if (assignments or {}).get(stand["id"], {}).get("targetId", min(beds, key=lambda b: math.dist((stand["x"], stand["z"]), (b["x"], b["z"])))["id"]) == bed["id"]]
         stands.sort(key=lambda item: math.dist((item["x"], item["z"]), (bed["x"], bed["z"])))
-        attached = stands[:2]
+        lamps = [item for item in items if item["category"] == "floor_lamp" and item["id"] not in independent_ids
+                 and (assignments or {}).get(item["id"], {}).get("targetId") == bed["id"]]
+        attached = [*stands[:2], *lamps[:2]]
         used.update(item["id"] for item in [bed, *attached])
         groups.append((bed, attached, "bed"))
     tables = [item for item in items if item["category"] in TABLES]
@@ -168,12 +170,27 @@ def _anchor_positions(anchor, attached, kind, scene, rng):
     elif kind in ("bed", "wall"):
         if kind == "bed":
             yield from bed_placements_for_locked_stands(anchor, [stand for stand in attached if stand.get("locked")])
-        yield from _wall_placements(anchor, room, wall_preference, rng)
+        if kind == "bed" and any(item["category"] == "floor_lamp" for item in attached):
+            yield deepcopy(anchor)
+            angle = math.radians(anchor.get("rotation", 0))
+            for offset in (.20, .28, -.20, -.28):
+                yield {**anchor, "x": anchor["x"]+math.sin(angle)*offset,
+                       "z": anchor["z"]+math.cos(angle)*offset}
+            for candidate in _wall_placements(anchor, room, wall_preference, rng):
+                yield candidate
+                angle = math.radians(candidate.get("rotation", 0))
+                # Preserve space behind the bedside table for a floor lamp.
+                # Explicit wall requests remain subject to the final checks.
+                for offset in (.20, .30):
+                    yield {**candidate, "x": candidate["x"]+math.sin(angle)*offset,
+                           "z": candidate["z"]+math.cos(angle)*offset}
+        else:
+            yield from _wall_placements(anchor, room, wall_preference, rng)
     else:
         yield from _placements(anchor, room, rng, scene.get("preferences", []))
 
 
-def _group_positions(anchor, attached, kind, room=None):
+def _group_positions(anchor, attached, kind, room=None, assignments=None):
     if kind == "table" and attached:
         offsets = _seat_offsets(anchor, attached)
 
@@ -187,6 +204,22 @@ def _group_positions(anchor, attached, kind, room=None):
                     continue
                 yield from place_seats(index + 1, [*placed, chair])
         yield from place_seats(0, [])
+    elif kind == "bed" and any(item["category"] == "floor_lamp" for item in attached):
+        def place_bedside(index, placed):
+            if index == len(attached):
+                yield [anchor, *placed]
+                return
+            preference = (assignments or {}).get(attached[index]["id"], {})
+            side = preference.get("side", "either") if preference.get("required") else "either"
+            for candidate in bedside_placements(attached[index], anchor, side):
+                if room is not None:
+                    if placement_errors(candidate, room, [anchor, *placed], gap=.025):
+                        continue
+                    partial = {"room": room, "items": [anchor, *placed, candidate], "preferences": []}
+                    if not evaluate_functional_spaces(partial)["satisfied"]:
+                        continue
+                yield from place_bedside(index+1, [*placed, candidate])
+        yield from place_bedside(0, [])
     elif kind == "bed" and attached:
         sides = [(-1,), (1,)] if len(attached) == 1 else [(-1, 1), (1, -1)]
         for arrangement in sides:
@@ -217,10 +250,16 @@ def functional_template(scene, rng, budget=None):
     """
     from .generator import _location_cost
 
-    if not scene.get("roomGoals") and any(preference.get("required") for preference in scene.get("preferences", [])):
+    lamp_group = any(item["category"] == "floor_lamp" and item["id"] in bedside_assignments(scene)
+                     for item in scene["items"])
+    if not scene.get("roomGoals") and not lamp_group and any(preference.get("required") for preference in scene.get("preferences", [])):
         return None
     center_ids = {goal["itemId"] for goal in scene.get("roomGoals", []) if goal["kind"] == "center_item"}
     groups = _groups(scene["items"], bedside_assignments(scene), functional_pairs(scene), center_ids)
+    if lamp_group:
+        # Solve the constrained bed head before choosing optional appliance
+        # positions, so an AC sample cannot consume all group-search time.
+        groups.sort(key=lambda group: 0 if group[2] == "bed" else 2 if group[2] == "appliance" else 1)
     if center_ids:
         groups.sort(key=lambda group: group[0]["id"] not in center_ids)
     fixed = [deepcopy(item) for item in scene["items"] if item.get("locked")]
@@ -261,13 +300,14 @@ def functional_template(scene, rng, budget=None):
         obstacles = [item for item in placed if item["id"] not in group_ids]
         options = []
         seen = set()
+        compact_bedside = kind == "bed" and any(item["category"] == "floor_lamp" for item in attached)
         # Enumerate enough real wall anchors while limiting attachment products.
         for number, candidate in enumerate(_anchor_positions(anchor, attached, kind, scene, rng)):
             if number >= 150 or not take():
                 break
             if placement_errors(candidate, scene["room"], obstacles, gap=.025):
                 continue
-            for group in _group_positions(candidate, attached, kind, scene["room"]):
+            for group in _group_positions(candidate, attached, kind, scene["room"], bedside_assignments(scene)):
                 if not take():
                     break
                 if kind == "table" and attached and not _facing_table(group[1], group[0]):
@@ -291,6 +331,10 @@ def functional_template(scene, rng, budget=None):
                 seen.add(fingerprint)
                 local = sum(_location_cost(item, scene, scene, [*obstacles, *[other for other in group if other["id"] != item["id"]]], 2.5 if scene.get("roomGoals") else .15) for item in group)
                 options.append((local + rng.uniform(0, .04), group))
+                if compact_bedside and len(options) >= 12:
+                    break
+            if compact_bedside and len(options) >= 12:
+                break
         if not options or exhausted:
             return None
         options.sort(key=lambda option: option[0])

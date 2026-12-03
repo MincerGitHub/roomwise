@@ -16,11 +16,13 @@ from shapely.ops import unary_union
 from .supports import elevation, separated_vertically, support_errors, top
 from .storage import runtime_directory
 from .mesh_collision import triangle_collision
+from .window_clearance import storage_window_conflicts, storage_window_issues
 
 
 SEAT_CATEGORIES = {"chair", "dressing_chair", "stool"}
 TABLE_CATEGORIES = {"desk", "table", "dressing_table", "coffee_table"}
 ACCESS_CATEGORIES = {"double_bed", "single_bed", "kids_bed", "wardrobe", "desk", "table", "sofa", "armchair", "cabinet", "bookshelf", "children_cabinet", "dressing_table", "tv_stand"}
+ACCESS_CATEGORIES |= {"kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower"}
 DOOR_CLEARANCE_CATEGORIES = {"wardrobe", "cabinet", "children_cabinet", "tv_stand"}
 CABINET_DOOR_CLEARANCE = .70
 CABINET_DOOR_LATERAL_MARGIN = .05
@@ -285,6 +287,8 @@ def placement_errors(item: dict, room: dict, placed: list[dict], gap: float = 0,
         return True
     if top(item) > room["height"] + EPSILON:
         return True
+    if storage_window_conflicts(item, room):
+        return True
     if item["category"] in {"wall_tv", "air_conditioner"} or any(other["category"] in {"wall_tv", "air_conditioner"} for other in placed):
         from .supports import wall_mount_errors
         if item["category"] in {"wall_tv", "air_conditioner"} and wall_mount_errors(item,room):
@@ -388,6 +392,7 @@ def validate_scene(scene: dict, check_access: bool = True):
     zone = door_zone(room)
     for item in items:
         fp = polygons[item["id"]]
+        issues.extend(storage_window_issues(item, room))
         if not shell.buffer(EPSILON).covers(fp):
             out += 1
             issues.append({"type": "out_of_bounds", "severity": "error", "itemIds": [item["id"]], "message": f"{item['label']}超出房间轮廓"})

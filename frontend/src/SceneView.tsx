@@ -10,10 +10,26 @@ import {isWallMounted} from './wallPlacement';
 import {beginWallDrag,moveWallDrag,type WallDrag} from './wallDrag';
 import {windowHeights} from './windowGeometry';
 import {alignRoomWalls} from './roomGeometry';
+import {extendFloorToWalls,wallFootprint} from './floorGeometry';
 
-type Props={scene:Scene;selectedId:string|null;validation:Validation|null;top:boolean;inside:boolean;editable?:boolean;onSelect:(id:string|null)=>void;onContextMenu:(id:string,x:number,y:number)=>void;onMove:(id:string,placement:Placement)=>void;onToggleInside:()=>void;onEditRoom:()=>void};
+type Props={scene:Scene;selectedId:string|null;validation:Validation|null;top:boolean;inside:boolean;cutaway?:boolean;editable?:boolean;onSelect:(id:string|null)=>void;onContextMenu:(id:string,x:number,y:number)=>void;onMove:(id:string,placement:Placement)=>void;onToggleInside:()=>void;onEditRoom:()=>void};
 const SELECTION_GREEN=0x5b8c4d;
 function dispose(g:THREE.Object3D){g.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.LineSegments||o instanceof THREE.Line){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}})}
+
+function isFrontWall(wall:{x1:number;z1:number;x2:number;z2:number;thickness?:number},polygon:number[][],width:number,depth:number){
+ const x=(wall.x1+wall.x2)/2,z=(wall.z1+wall.z2)/2;
+ let area=0,best=Infinity,normalX=0,normalZ=0;
+ for(let i=0;i<polygon.length;i++){
+  const a=polygon[i],b=polygon[(i+1)%polygon.length],dx=b[0]-a[0],dz=b[1]-a[1],length2=dx*dx+dz*dz;
+  area+=a[0]*b[1]-b[0]*a[1];if(length2<1e-10)continue;
+  const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/length2,0,1);
+  const distance=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+  if(distance<best){best=distance;normalX=dz;normalZ=-dx;}
+ }
+ // Match the initial viewing direction, preserving the two rear walls. Use
+ // the polygon winding rather than the wall endpoint order or room axes.
+ return best<Math.max(.04,(wall.thickness??.08)/2+.03)&&(normalX*width-normalZ*depth)*(area>=0?1:-1)>1e-6;
+}
 
 export default function SceneView(props:Props){
  const host=useRef<HTMLDivElement>(null),headMarker=useRef<HTMLDivElement>(null);const latest=useRef(props);latest.current=props;
@@ -120,13 +136,24 @@ export default function SceneView(props:Props){
  },[]);
  useEffect(()=>{
   const rt=runtime.current;if(!rt)return;dispose(rt.roomGroup);rt.roomGroup.clear();const r=props.scene.room;const poly=r.polygon?.length?r.polygon:[[0,0],[r.width,0],[r.width,r.depth],[0,r.depth]];
-  const shape=new THREE.Shape(poly.map(p=>new THREE.Vector2(p[0],-p[1])));const floor=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshStandardMaterial({color:0xe4d8c6,roughness:.93}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=.003;rt.roomGroup.add(floor);
-  const floorBase=new THREE.Group();box(floorBase,r.width+.04,.12,r.depth+.04,r.width/2,-.07,r.depth/2,0xc9bdab);if(!r.polygon?.length)rt.roomGroup.add(floorBase);
-  if(!r.polygon?.length){const verts:number[]=[];for(let z=.23;z<r.depth;z+=.23){verts.push(0,.008,z,r.width,.008,z);for(let x=(Math.round(z/.23)%2)*.6+.7;x<r.width;x+=1.2)verts.push(x,.008,z-.23,x,.008,z)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));rt.roomGroup.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xcfc0aa,transparent:true,opacity:.6})))}
-  const walls=new THREE.Group();const wh=props.top?.03:r.height;
+  const wholeHouse=props.cutaway===false&&!!props.scene.house;
   const topologyRoom=Boolean(r.topology);
-  const segments=topologyRoom?r.wallSegments||[]:r.wallSegments?.length?r.wallSegments:poly.map((a,i)=>{const b=poly[(i+1)%poly.length];return {id:`boundary-${i}`,x1:a[0],z1:a[1],x2:b[0],z2:b[1],thickness:.08,height:(Math.abs(a[1]-r.depth)<.03&&Math.abs(b[1]-r.depth)<.03||Math.abs(a[0])<.03&&Math.abs(b[0])<.03)?r.height:.08}});
-  for(const {wall,startExtension,endExtension} of alignRoomWalls(poly,segments,r.openings||[])){const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,len=Math.hypot(dx,dz);if(!len)continue;const height=props.top?wh:wall.height,ux=dx/len,uz=dz/len;const holes=(r.openings||[]).filter(o=>o.wallId===wall.id).map(o=>({start:o.offset,end:o.offset+o.width,bottom:o.sillHeight,top:o.sillHeight+o.height})).sort((a,b)=>a.start-b.start);let cursor=0;const add=(start:number,end:number,bottom:number,top:number)=>{if(end<=start||top<=bottom)return;const cx=wall.x1+ux*(start+end)/2,cz=wall.z1+uz*(start+end)/2;const embed=bottom<=1e-5?.02:0,m=box(walls,(end-start),top-bottom+embed,wall.thickness,cx,bottom+(top-bottom)/2-embed/2,cz,0xe8e7dc);(m.material as THREE.MeshStandardMaterial).side=THREE.DoubleSide;m.rotation.y=-Math.atan2(dz,dx)};add(-startExtension,0,0,height);for(const h of holes){const begin=Math.max(cursor,Math.max(0,h.start)),end=Math.min(len,h.end);add(cursor,Math.min(len,h.start),0,height);add(begin,end,0,Math.min(height,h.bottom));add(begin,end,Math.min(height,h.top),height);cursor=Math.max(cursor,end)}add(cursor,len,0,height);add(len,len+endExtension,0,height)}rt.roomGroup.add(walls);
+  const segments=topologyRoom?r.wallSegments||[]:r.wallSegments?.length?r.wallSegments:poly.map((a,i)=>{const b=poly[(i+1)%poly.length];return {id:`boundary-${i}`,x1:a[0],z1:a[1],x2:b[0],z2:b[1],thickness:.08,height:r.height}});
+  // Whole-house walls already use global centerlines. A bounding rectangle is
+  // not their room boundary and must not push the exterior walls outwards.
+  const alignedWalls=alignRoomWalls(wholeHouse?[]:poly,segments,r.openings||[]);
+  const floorPolygons=wholeHouse?props.scene.house!.rooms.map(room=>{
+   const points=room.room.polygon?.length?room.room.polygon:[[0,0],[room.room.width,0],[room.room.width,room.room.depth],[0,room.room.depth]];
+   return extendFloorToWalls(points.map(([x,z])=>[x+room.originX,z+room.originZ]),segments);
+  }):[poly];
+  if(wholeHouse)floorPolygons.push(...alignedWalls.map(({wall,startExtension,endExtension})=>wallFootprint(wall,startExtension,endExtension)));
+  const shapes=floorPolygons.filter(points=>points.length>=3).map(points=>new THREE.Shape(points.map(point=>new THREE.Vector2(point[0],-point[1]))));
+  const floor=new THREE.Mesh(new THREE.ShapeGeometry(shapes),new THREE.MeshStandardMaterial({color:0xe4d8c6,roughness:.93}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=.003;rt.roomGroup.add(floor);
+  if(wholeHouse){const base=new THREE.Mesh(new THREE.ExtrudeGeometry(shapes,{depth:.1,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0xc9bdab,roughness:.9}));base.rotation.x=-Math.PI/2;base.position.y=-.1;base.receiveShadow=true;rt.roomGroup.add(base);}
+  const floorBase=new THREE.Group();box(floorBase,r.width+.04,.12,r.depth+.04,r.width/2,-.07,r.depth/2,0xc9bdab);if(!r.polygon?.length&&!wholeHouse)rt.roomGroup.add(floorBase);
+  if(!r.polygon?.length&&!wholeHouse){const verts:number[]=[];for(let z=.23;z<r.depth;z+=.23){verts.push(0,.008,z,r.width,.008,z);for(let x=(Math.round(z/.23)%2)*.6+.7;x<r.width;x+=1.2)verts.push(x,.008,z-.23,x,.008,z)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));rt.roomGroup.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xcfc0aa,transparent:true,opacity:.6})))}
+  const walls=new THREE.Group();const wh=props.top?.03:r.height;
+  for(const {wall,startExtension,endExtension} of alignedWalls){const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,len=Math.hypot(dx,dz);if(!len)continue;const clipped=props.cutaway!==false&&!inside&&isFrontWall(segments.find(segment=>segment.id===wall.id)||wall,poly,r.width,r.depth);const height=props.top?wh:clipped?Math.min(.08,wall.height):wall.height,ux=dx/len,uz=dz/len;const holes=(r.openings||[]).filter(o=>o.wallId===wall.id).map(o=>({start:o.offset,end:o.offset+o.width,bottom:o.sillHeight,top:o.sillHeight+o.height})).sort((a,b)=>a.start-b.start);let cursor=0;const add=(start:number,end:number,bottom:number,top:number)=>{if(end<=start||top<=bottom)return;const cx=wall.x1+ux*(start+end)/2,cz=wall.z1+uz*(start+end)/2;const embed=bottom<=1e-5?.02:0,m=box(walls,(end-start),top-bottom+embed,wall.thickness,cx,bottom+(top-bottom)/2-embed/2,cz,0xe8e7dc);(m.material as THREE.MeshStandardMaterial).side=THREE.DoubleSide;m.rotation.y=-Math.atan2(dz,dx)};add(-startExtension,0,0,height);for(const h of holes){const begin=Math.max(cursor,Math.max(0,h.start)),end=Math.min(len,h.end);add(cursor,Math.min(len,h.start),0,height);add(begin,end,0,Math.min(height,h.bottom));add(begin,end,Math.min(height,h.top),height);cursor=Math.max(cursor,end)}add(cursor,len,0,height);add(len,len+endExtension,0,height)}rt.roomGroup.add(walls);
   for(const w of topologyRoom||r.wallSegments?.length?[]:r.windows||[]){
    const g=new THREE.Group(),{height,bottom}=windowHeights(w,r);
    const y=props.top?.025:bottom+height/2;
@@ -135,7 +162,7 @@ export default function SceneView(props:Props){
    rt.roomGroup.add(g);
   }
   if(r.door&&!topologyRoom&&!r.wallSegments?.length){const door=r.door;const g=new THREE.Group();const d=door.clearance,along=door.width;const horizontal=['south','north'].includes(door.wall);const x=horizontal?door.offset+along/2:(door.wall==='west'?d/2:r.width-d/2);const z=horizontal?(door.wall==='south'?d/2:r.depth-d/2):door.offset+along/2;const q=new THREE.Mesh(new THREE.PlaneGeometry(horizontal?along:d,horizontal?d:along),new THREE.MeshBasicMaterial({color:0xcab38c,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false}));q.rotation.x=-Math.PI/2;q.position.set(x,.022,z);g.add(q);rt.roomGroup.add(g)}
- },[props.scene.room,props.top,inside]);
+ },[props.scene.room,props.scene.house?.rooms,props.top,inside,props.cutaway]);
  useEffect(()=>{
   runtime.current?.furniture.sync(props.scene.items);
  },[props.scene.items]);

@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {X} from 'lucide-react';
 import {api,clone,type CatalogItem,type FurnitureAsset,type FurnitureDraft,type FurnitureJob,type FurnitureParameters,type FurnitureProperties,type Item} from './types';
 import {parameterKeys,resetCategoryParameters} from './furnitureMesh';
 import {completeFurnitureProperties} from './furnitureProperties';
 import FurniturePreview from './FurniturePreview';
+import WorkspaceModal from './WorkspaceModal';
 
 type Props={catalog:CatalogItem[];onClose:()=>void;onAdd:(asset:FurnitureAsset)=>void;initialDraftId?:string|null};
 const publishConfirmations={category:true,label:true,dimensions:true,direction:true,structure:true};
@@ -179,8 +179,8 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId}:
   if(file.size>10*1024*1024||!(/\.(jpe?g|png|webp)$/i.test(file.name))){setMessage('请选择10MB以内的JPEG、PNG或WebP');return}
   setSlotFiles(previous=>({...previous,[view]:file}));setMessage('');
  }
- return <div className="modal-backdrop furniture-backdrop"><section className="modal furniture-library" role="dialog" aria-modal="true" aria-labelledby="furniture-title">
-  <div className="modal-heading"><div><span className="eyebrow">OWNED FURNITURE</span><h2 id="furniture-title">自有家具库 · 从图片添加</h2></div><button className="icon-btn" aria-label="关闭自有家具库" disabled={busy} onClick={()=>{if(dirty&&!window.confirm('有未保存的修改，确认关闭？原草稿仍保留。'))return;onClose()}}><X size={20}/></button></div>
+ function closeLibrary(){if(busy)return;if(dirty&&!window.confirm('有未保存的修改，确认关闭？原草稿仍保留。'))return;onClose();}
+ return <WorkspaceModal title="自有家具库 · 从图片添加" eyebrow="OWNED FURNITURE" className="furniture-library" closeLabel="关闭自有家具库" closeDisabled={busy} onClose={closeLibrary}>
   {status&&!status.reconstruction.enabled&&<div className="furniture-service offline" role="status"><span className="furniture-service-dot"/><div><span>{status.reconstruction.message}</span></div></div>}
   <fieldset disabled={busy||!!jobId||!!reconstructionJobId} className="furniture-upload"><legend>1. 上传图片</legend><div className="furniture-upload-tabs" role="tablist"><button type="button" role="tab" aria-selected={uploadMode==='single'} className={uploadMode==='single'?'active':''} onClick={()=>setUploadMode('single')}>单视角</button><button type="button" role="tab" aria-selected={uploadMode==='multi'} className={uploadMode==='multi'?'active':''} onClick={()=>setUploadMode('multi')}>多视角</button></div><p className="furniture-upload-note">{uploadMode==='single'?'上传1张主图。':'上传主图和任意角度图。每个视角一张。'} 单张≤10MB。</p>
    <div className={`furniture-angle-panel ${uploadMode}`}>{(uploadMode==='single'?angleSlots.slice(0,1):angleSlots).map(([view,label])=><AngleSlot key={view} view={view} label={label} file={slotFiles[view]} onSelect={file=>selectFile(view,file)} onRemove={()=>setSlotFiles(previous=>{const next={...previous};delete next[view];return next})}/>)}</div>
@@ -231,6 +231,6 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId}:
     <button className="btn furniture-delete" aria-label={`删除草稿${value.properties.label||'未命名家具'} · ${value.id.slice(0,8)}`} disabled={busy||!!jobId&&draft?.id!==value.id} onClick={()=>deleteDraft(draft?.id===value.id?draft:value)}>删除</button>
    </div>)}</div>
   </section>
- </section></div>;
+ </WorkspaceModal>;
 }
 

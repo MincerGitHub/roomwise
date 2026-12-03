@@ -35,3 +35,24 @@ test('late startup response cannot overwrite a user import',async({page})=>{
  await expect(page.locator('.canvas-header')).toContainText(imported.name);
  await expect(page.locator('.item-card')).toHaveCount(0);
 });
+
+test('startup response arriving during import validation cannot cancel the import',async({page})=>{
+ let deliverStartup!:()=>void,deliverValidation!:()=>void,validationStarted!:()=>void;
+ const startup=new Promise<void>(resolve=>deliverStartup=resolve);
+ const validation=new Promise<void>(resolve=>deliverValidation=resolve);
+ const started=new Promise<void>(resolve=>validationStarted=resolve);
+ await page.route('**/api/startup-scene',async route=>{await startup;await route.fulfill({json:{scene:opening}})});
+ await page.route('**/api/validate',async route=>{
+  if(route.request().postDataJSON().scene.name==='import-in-progress'){
+   validationStarted();await validation;
+   return route.fulfill({json:{valid:true,issues:[],metrics:{}}});
+  }
+  return route.continue();
+ });
+ await page.goto('/');
+ const imported={...opening,id:'pending-import',name:'import-in-progress',items:[]};
+ await page.locator('input[type=file][accept=".json"]').setInputFiles({name:'pending.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported))});
+ await started;const response=page.waitForResponse('**/api/startup-scene');deliverStartup();await response;
+ deliverValidation();await expect(page.locator('.canvas-header')).toContainText(imported.name);
+ await expect(page.locator('.item-card')).toHaveCount(0);
+});

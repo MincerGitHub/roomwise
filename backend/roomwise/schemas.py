@@ -12,6 +12,7 @@ CATEGORIES = (
     "desk", "double_bed", "dressing_chair", "dressing_table", "kids_bed", "nightstand",
     "shelf", "single_bed", "sofa", "stool", "table", "tv_stand", "wardrobe", "rug", "storage_box", "floor_lamp",
     "laptop", "wall_tv", "air_conditioner",
+    "kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower",
 )
 
 
@@ -235,6 +236,7 @@ class Item(DataModel):
     supportId: str | None = Field(default=None, min_length=1, max_length=100, exclude_if=lambda value: value is None)
     rotation: float = Field(default=0, ge=-36000, le=36000)
     locked: bool = False
+    roomLocked: bool = Field(default=False, exclude_if=lambda value: not value)
     keep: bool = False
     source: Literal["brought", "existing", "new"] = "brought"
     assetUrl: str | None = Field(default=None, max_length=500)
@@ -319,6 +321,13 @@ class HouseRoom(DataModel):
 class House(DataModel):
     structure: Room
     rooms: list[HouseRoom] = Field(default_factory=list, max_length=100)
+    entryOpeningId: str | None = Field(default=None, max_length=100, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def unique_room_ids(self):
+        if len({room.id for room in self.rooms}) != len(self.rooms):
+            raise ValueError("房间 ID 必须唯一")
+        return self
 
 
 class Scene(DataModel):
@@ -356,8 +365,8 @@ class Scene(DataModel):
             if preference.kind == "bedside":
                 stand = next(item for item in self.items if item.id == preference.itemId)
                 bed = next((item for item in self.items if item.id == preference.targetId), None)
-                if stand.category != "nightstand" or not bed or bed.category not in {"double_bed", "single_bed", "kids_bed"}:
-                    raise ValueError("床头柜关系必须从床头柜指向存在的床")
+                if stand.category not in {"nightstand", "floor_lamp"} or not bed or bed.category not in {"double_bed", "single_bed", "kids_bed"}:
+                    raise ValueError("床头关系必须从床头柜或落地灯指向存在的床")
             elif preference.kind == "vanity_seating":
                 chair = next(item for item in self.items if item.id == preference.itemId)
                 table = next((item for item in self.items if item.id == preference.targetId), None)
@@ -389,6 +398,33 @@ class Scene(DataModel):
                 raise ValueError("偏好引用了不存在的窗户")
         if (relative_subjects | facing_subjects) & (relative_targets | facing_targets):
             raise ValueError("相对位置的参照家具需要保持原位，不能同时作为待移动目标")
+        if self.house:
+            if self.activeRoomId is None and self.house.rooms:
+                # Older floorplan scenes did not persist an active room.
+                # Recover it only when the primary room or a sole room makes
+                # the choice unambiguous; invalid explicit IDs still fail.
+                primary = self.house.structure.topology.primaryRoomId if self.house.structure.topology else None
+                if primary in {room.id for room in self.house.rooms}:
+                    self.activeRoomId = primary
+                elif len(self.house.rooms) == 1:
+                    self.activeRoomId = self.house.rooms[0].id
+            active = next((room for room in self.house.rooms if room.id == self.activeRoomId), None)
+            if active is None:
+                raise ValueError("全屋场景必须指定存在的当前房间")
+            # Top-level fields are the editor's current room. Persist that one
+            # copy before any generation, validation or save, including text edits.
+            active.room, active.items, active.preferences = self.room, self.items, self.preferences
+            active.roomGoals = self.roomGoals
+            all_ids = set()
+            for room in self.house.rooms:
+                Scene.model_validate({"id": "house-room", "room": room.room.model_dump(),
+                                      "items": [item.model_dump() for item in room.items],
+                                      "preferences": [pref.model_dump() for pref in room.preferences],
+                                      "roomGoals": [goal.model_dump() for goal in room.roomGoals]})
+                for item in room.items:
+                    if item.id in all_ids:
+                        raise ValueError("全屋家具 ID 必须唯一，不能在不同房间重复同一件家具")
+                    all_ids.add(item.id)
         return self
 
 
@@ -397,9 +433,20 @@ class SceneRequest(DataModel):
 
 
 class GenerateRequest(SceneRequest):
+    scope: Literal["room", "house"] = "room"
     mode: Literal["rules", "model", "hybrid"] = "hybrid"
     count: int = Field(default=3, ge=1, le=5)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
+
+
+class ValidateRequest(SceneRequest):
+    scope: Literal["room", "house"] = "room"
+    baseline: Scene | None = None
+
+
+class FurnitureRoomRequest(SceneRequest):
+    itemId: str = Field(min_length=1, max_length=100)
+    targetRoomId: str = Field(min_length=1, max_length=100)
 
 
 class CommandRequest(SceneRequest):

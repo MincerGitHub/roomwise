@@ -16,6 +16,7 @@ from .floorplan_preprocess import drawing_bounds
 MODEL_PATH = Path(__file__).resolve().parents[2] / "artifacts/models/floorplannet_lite.onnx"
 YOLO_MODEL_PATH = Path(__file__).resolve().parents[2] / "artifacts/models/raqeeb-cctv-v1.0.0.pt"
 logger = logging.getLogger(__name__)
+ROOM_ABBREVIATIONS = {"OH": "客餐厅", "KPH": "卫生间", "ET": "玄关", "K": "厨房", "H": "房间", "MH": "卧室"}
 ROOM_NAMES = {"厨房": "厨房", "客厅": "客餐厅", "餐厅": "客餐厅", "客餐厅": "客餐厅", "主卧": "主卧", "次卧": "卧室", "卧室": "卧室", "卫生间": "卫生间", "洗手间": "卫生间", "厕所": "卫生间", "淋浴区": "卫生间", "门厅": "玄关", "玄关": "玄关", "阳台": "阳台", "阻台": "阳台"}
 
 @lru_cache(maxsize=1)
@@ -38,7 +39,9 @@ def load_plan_model():
     from .plan_net.inference.predictor import OnnxPredictor, PredictorConfig
     if not MODEL_PATH.exists():
         raise RuntimeError("未找到 FloorPlanNet 模型权重")
-    return OnnxPredictor(str(MODEL_PATH), 5, PredictorConfig(max_side=1536, overlap=.25, tta=True), providers=["CPUExecutionProvider"])
+    # The checkpoint learned complete 512px plans. Independent tiles discard
+    # the house silhouette and can mistake exterior white space for a room.
+    return OnnxPredictor(str(MODEL_PATH), 5, PredictorConfig(max_side=512, overlap=.25, tta=True), providers=["CPUExecutionProvider"])
 
 def _ocr(image):
     try:
@@ -52,7 +55,7 @@ def _room_name(results, polygon, origin):
     inside, nearby = [], []
     for box, text, confidence in results:
         text = str(text).strip()
-        name = next((value for key, value in ROOM_NAMES.items() if key in text), None)
+        name = next((value for key, value in ROOM_NAMES.items() if key in text), ROOM_ABBREVIATIONS.get(text.upper()))
         if not name or float(confidence) < .42:
             continue
         point = np.asarray(box, dtype=float).mean(axis=0)
@@ -67,7 +70,8 @@ def _room_name(results, polygon, origin):
 
 
 def _room_hint(label: str) -> str:
-    return {"bathroom": "卫生间", "restroom": "卫生间"}.get(label, "房间")
+    return {"bathroom": "卫生间", "restroom": "卫生间", "washing_room": "卫生间", "bedroom": "卧室",
+            "living_room": "客餐厅", "kitchen": "厨房", "corridor": "玄关", "balcony": "阳台"}.get(label, "房间")
 
 
 def _advanced_rooms(crop: np.ndarray, base_rooms) -> list[dict] | None:
@@ -556,19 +560,20 @@ def build_room_topology(room_data: dict) -> dict:
         walls.append({**old, "roomIds": owners})
     wall_map = {wall["id"]: wall for wall in walls}
 
-    def boundary_is_closed(wall_ids):
+    def boundary_is_closed(wall_ids, room_poly):
         lines = [LineString([(wall_map[wall_id]["x1"], wall_map[wall_id]["z1"]),
                               (wall_map[wall_id]["x2"], wall_map[wall_id]["z2"])])
                  for wall_id in wall_ids if wall_id in wall_map]
         if len(lines) < 3:
             return False
-        return any(face.area > .25 for face in polygonize(unary_union(lines)))
+        return any(face.area > .25 and face.intersection(room_poly).area >= room_poly.area*.85
+                   and face.area <= room_poly.area*1.5 for face in polygonize(unary_union(lines)))
 
     boundaries = []
     for space in spaces:
         wall_ids = [wall["id"] for wall in walls if space["id"] in wall.get("roomIds", [])]
         boundaries.append({"roomId": space["id"], "wallIds": wall_ids,
-                           "closed": boundary_is_closed(wall_ids)})
+                           "closed": boundary_is_closed(wall_ids, polygons[len(boundaries)])})
     remapped_openings = []
     for opening in room_data.get("openings", []):
         old_wall = next((wall for wall in existing_walls if wall["id"] == opening.get("wallId")), None)
@@ -580,9 +585,13 @@ def build_room_topology(room_data: dict) -> dict:
                 center = start + vector * ((float(opening.get("offset", 0)) + float(opening.get("width", 0)) / 2) / length)
         if center is None:
             center = np.array([0., 0.])
-        nearest = min(walls, key=lambda wall: LineString([(wall["x1"], wall["z1"]), (wall["x2"], wall["z2"])]).distance(Point(center))) if walls else None
+        nearest = wall_map.get(opening.get("wallId"))
+        if nearest is None and walls:
+            nearest = min(walls, key=lambda wall: LineString([(wall["x1"], wall["z1"]), (wall["x2"], wall["z2"])]).distance(Point(center)))
         if nearest:
-            remapped_openings.append({**opening, "wallId": nearest["id"]})
+            line = LineString([(nearest["x1"], nearest["z1"]), (nearest["x2"], nearest["z2"])])
+            offset = max(0., min(line.length-opening["width"], line.project(Point(center))-opening["width"]/2))
+            remapped_openings.append({**opening, "wallId": nearest["id"], "offset": offset})
     adjacency = []
     for first_index, first in enumerate(spaces):
         first_ids = set(boundaries[first_index]["wallIds"])
@@ -626,8 +635,8 @@ def _topology_faces(room_data: dict) -> dict:
             raise ValueError(f"房间 {room_id} 的墙体未闭合，请保持整圈边界")
         old_poly = Polygon(space['polygon'])
         face = max(faces, key=lambda item: item.intersection(old_poly).area)
-        if face.intersection(old_poly).area <= .05 and len(faces) > 1:
-            raise ValueError(f"房间 {room_id} 的墙体已偏离原房间")
+        if face.intersection(old_poly).area < old_poly.area*.45:
+            raise ValueError(f"房间 {room_id} 的墙环对应其他房间，不能覆盖原房间；请重新识别或校对轮廓")
         updated.append({**space, 'polygon': [list(point) for point in face.exterior.coords[:-1]]})
     return {**room_data, 'spaces': updated}
 
@@ -665,6 +674,12 @@ def floorplan(path: Path) -> dict:
         cfg=VectorizeConfig(min_room_area=800, min_opening_area=20),
         image_size=(crop.shape[1], crop.shape[0]),
     )
+    from .floorplan_strokes import stroke_geometry
+    refined = stroke_geometry(crop, mask, full_image=image, crop_origin=(x0, y0))
+    if refined is not None:
+        geometry = refined
+    processing["geometryRefinement"] = geometry.meta.get("geometryRefinement", "model_mask")
+    processing["scaleStatus"] = "measured" if calibration else "estimated"
     _apply_yolo_openings(geometry, yolo_detections)
     if not geometry.rooms:
         raise ValueError("未识别到房间，请使用清晰完整的户型图")
@@ -675,8 +690,23 @@ def floorplan(path: Path) -> dict:
     crop_bounds = box(0, 0, crop.shape[1], crop.shape[0])
     rooms = []
     advanced = _advanced_rooms(crop, geometry.rooms)
-    source_rooms = _fuse_room_candidates(geometry.rooms, advanced, yolo_rooms)
-    source_rooms = _room_candidates_inside(source_rooms, geometry, crop.shape)
+    if refined is not None:
+        # Clean source-supported contours remain authoritative. Use model
+        # regions for semantic hints without replacing them with quantized
+        # fragments or adding a region in the drawing's exterior cutout.
+        source_rooms = []
+        for room in geometry.rooms:
+            polygon = Polygon(room.polygon)
+            hints = [(polygon.intersection(Polygon(hint["polygon"])).area /
+                      max(1e-6, polygon.union(Polygon(hint["polygon"])).area), hint)
+                     for hint in advanced or []]
+            best = max(hints, key=lambda row: row[0], default=(0., {}))
+            source_rooms.append({"polygon": room.polygon,
+                                 "label": best[1].get("label", "") if best[0] >= .50 else ""})
+    else:
+        source_rooms = _fuse_room_candidates(geometry.rooms, advanced, yolo_rooms)
+        source_rooms = _room_candidates_inside(source_rooms, geometry, crop.shape)
+    advanced_geometry = refined is None and any(room.get("source") == "raster2graph" for room in source_rooms)
     for source in source_rooms:
         clipped = Polygon(source["polygon"]).intersection(crop_bounds)
         if clipped.is_empty or clipped.geom_type != "Polygon":
@@ -746,14 +776,15 @@ def floorplan(path: Path) -> dict:
                          "wallId": wall["id"], "offset": offset, "width": width,
                          "sillHeight": .9 if opening.kind == "window" else 0,
                          "height": 1.2 if opening.kind == "window" else 2.1})
-    _align_window_room_boundaries(rooms, walls, openings)
-    extent = np.max([np.asarray(p) for room in rooms for p in room["polygon"]], axis=0)
+    if refined is None:
+        _align_window_room_boundaries(rooms, walls, openings)
+    extent = np.maximum(raw_extent*correction, np.max([np.asarray(p) for room in rooms for p in room["polygon"]], axis=0))
     wall_thickness = float(np.median([w["thickness"] for w in walls if w["thickness"] > .03])) if walls else None
     measured_width = float(measured[0]) if np.isfinite(measured[0]) else None
     measured_depth = float(measured[1]) if np.isfinite(measured[1]) else None
 
     spaces = rooms
-    room_data = {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "referenceImageBounds": reference_image_bounds, "source": "raster2graph-512+floorplannet" if advanced is not None else "floorplannet-lite", "processing": processing}
+    room_data = {"width": float(measured_width or extent[0]), "depth": float(measured_depth or extent[1]), "height": 2.7, "polygon": None, "door": None, "windows": [], "wallSegments": walls, "openings": openings, "spaces": spaces, "measurements": {"width": measured_width, "depth": measured_depth, "height": None, "wallThickness": wall_thickness, "dimensionEvidence": evidence}, "referenceImageBounds": reference_image_bounds, "source": "raster2graph-512+floorplannet" if advanced_geometry else "floorplannet-lite+source-strokes" if refined is not None else "floorplannet-lite", "processing": processing}
     return build_room_topology(room_data)
 
 def make_house(room_data: dict) -> dict:
@@ -790,6 +821,17 @@ def make_house(room_data: dict) -> dict:
             if not intervals and not boundary_entry:
                 intervals = [(0.0, source_line.length)]
             for lo, hi in intervals:
+                for opening in room_data["openings"]:
+                    if opening["wallId"] != edge["id"]:
+                        continue
+                    begin, end = opening["offset"], opening["offset"]+opening["width"]
+                    margin = edge.get("thickness", .12)/2+.06
+                    if end < lo or begin > hi:
+                        continue
+                    if begin < lo and lo-begin <= margin:
+                        lo = begin
+                    if end > hi and end-hi <= margin:
+                        hi = end
                 if hi - lo < .08:
                     continue
                 first, second = source_line.interpolate(lo), source_line.interpolate(hi)
@@ -807,8 +849,30 @@ def make_house(room_data: dict) -> dict:
             if match:
                 start, wall = match
                 local_openings.append({**opening, "wallId": wall["id"], "offset": max(0, opening["offset"]-start)})
+        legacy_door, legacy_windows = None, []
+        for opening in local_openings:
+            edge = next(wall for wall in local_edges if wall["id"] == opening["wallId"])
+            dx, dz = edge["x2"]-edge["x1"], edge["z2"]-edge["z1"]
+            length = math.hypot(dx, dz)
+            if not length:
+                continue
+            x, z = edge["x1"]+dx*opening["offset"]/length, edge["z1"]+dz*opening["offset"]/length
+            tolerance = edge.get("thickness", .12)/2+.06
+            if abs(dx) > abs(dz):
+                wall = "south" if abs(z) < tolerance else "north" if abs(z-(maximum[1]-minimum[1])) < tolerance else None
+                offset, span = min(x, x+dx*opening["width"]/length), maximum[0]-minimum[0]
+            else:
+                wall = "west" if abs(x) < tolerance else "east" if abs(x-(maximum[0]-minimum[0])) < tolerance else None
+                offset, span = min(z, z+dz*opening["width"]/length), maximum[1]-minimum[1]
+            if wall is None or opening["width"] > span:
+                continue
+            projected = {"wall": wall, "offset": float(max(0., min(offset, span-opening["width"]))), "width": opening["width"]}
+            if opening["kind"] == "door" and legacy_door is None:
+                legacy_door = {**projected, "clearance": .9}
+            elif opening["kind"] == "window":
+                legacy_windows.append({**projected, "id": opening["id"], "sillHeight": opening["sillHeight"], "height": opening["height"]})
         room = {"width": float(maximum[0]-minimum[0]), "depth": float(maximum[1]-minimum[1]),
-                "height": room_data["height"], "polygon": local_polygon.tolist(), "door": None, "windows": [],
+                "height": room_data["height"], "polygon": local_polygon.tolist(), "door": legacy_door, "windows": legacy_windows,
                 "wallSegments": local_edges, "openings": local_openings, "spaces": [],
                 "topology": {"version": 1, "roomBoundaries": [{"roomId": space["id"], "wallIds": [edge["id"] for edge in local_edges], "closed": bool(boundary_entry and boundary_entry.get("closed"))}], "adjacency": [], "primaryRoomId": space["id"], "selectionScores": []},
                 "referenceImageBounds": local_reference_bounds}
@@ -822,6 +886,12 @@ def reconcile_spaces(room_data: dict) -> dict:
     """Apply wall edits through the same room-boundary topology used at generation."""
     compiled = room_data if room_data.get("topology") else build_room_topology(room_data)
     updated = _topology_faces(compiled)
+    for index, space in enumerate(updated["spaces"]):
+        polygon = Polygon(space["polygon"])
+        for other in updated["spaces"][:index]:
+            previous = Polygon(other["polygon"])
+            if polygon.intersection(previous).area > min(polygon.area, previous.area)*.01:
+                raise ValueError("校对后房间轮廓重叠，已拒绝覆盖；请重新识别或检查共享墙线")
     return build_room_topology(updated)
 
 def _distance_to_segment(point, start, end):

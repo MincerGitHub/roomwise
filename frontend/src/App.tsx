@@ -1,7 +1,8 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Armchair,ArrowDownToLine,ArrowUpFromLine,ArrowUpRight,Box,Check,CheckCircle2,ChevronDown,ChevronLeft,ChevronRight,Copy,Eye,FileImage,Film,FolderOpen,House,Layers3,LockKeyhole,Plus,RotateCcw,RotateCw,Save,Settings2,ShieldCheck,Sparkles,Trash2,UnlockKeyhole,X} from 'lucide-react';
 import RoomPreview from './RoomPreview';
 import {resizeRoom} from './RoomParameterEditor';
+import {roomPreviewGeometry} from './roomGeometry';
 import RoomDetails from './RoomDetails';
 import FloorplanEditor from './FloorplanEditor';
 import LayoutConversation,{type LayoutMessage} from './LayoutConversation';
@@ -63,7 +64,7 @@ export default function App(){
  const [,renderHistory]=useState(0);const importRef=useRef<HTMLInputElement>(null),assetRef=useRef<HTMLInputElement>(null),floorRef=useRef<HTMLInputElement>(null),videoRef=useRef<HTMLInputElement>(null);
  const visibleCandidates=previewCandidate?(previewChoices??candidates):candidates;
  const baseDisplayScene=previewCandidate?.scene||scene;
- const displayScene=overviewMode&&baseDisplayScene.house?{...baseDisplayScene,room:baseDisplayScene.house.structure,items:baseDisplayScene.house.rooms.flatMap(r=>r.items.map(item=>({...item,x:item.x+r.originX,z:item.z+r.originZ}))),preferences:baseDisplayScene.house.rooms.flatMap(r=>r.preferences)}:baseDisplayScene;
+ const displayScene=useMemo(()=>{const house=baseDisplayScene.house;if(!house)return baseDisplayScene;if(overviewMode)return {...baseDisplayScene,room:house.structure,items:house.rooms.flatMap(r=>r.items.map(item=>({...item,x:item.x+r.originX,z:item.z+r.originZ}))),preferences:house.rooms.flatMap(r=>r.preferences)};const active=house.rooms.find(r=>r.id===baseDisplayScene.activeRoomId);return active?{...baseDisplayScene,room:roomPreviewGeometry(baseDisplayScene.room,house.structure,active)}:baseDisplayScene},[baseDisplayScene,overviewMode]);
  const displayValidation=previewCandidate?.validation||validation;
  const displayRequirements=previewCandidate?.requirements||displayValidation?.requirements;const requiredUnmet=(displayRequirements?.checks.some(c=>c.required&&!c.satisfied)||false)||(previewCandidate?.functionalSpaces||displayValidation?.functionalSpaces)?.satisfied===false;
  const previewSelection=previewCandidate?candidateSelectedId:selectedId;
@@ -398,4 +399,3 @@ export default function App(){
   <input hidden ref={videoRef} type="file" accept="video/*,.mp4,.mov,.avi" onChange={e=>{const f=e.target.files?.[0];if(f)analyzeVideo(f);e.target.value=''}}/>
  </div>;
 }
-

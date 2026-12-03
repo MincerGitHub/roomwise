@@ -1,0 +1,20 @@
+#root .app-shell dialog.workspace-modal{width:min(620px,calc(100vw - 32px));max-width:none;height:auto;max-height:min(76dvh,720px);margin:auto;padding:0 !important;border:1px solid rgb(255 255 255 / 90%);border-radius:12px;overflow:hidden;box-shadow:0 24px 85px rgb(30 48 31 / 22%) !important;}
+#root .app-shell dialog.workspace-modal[open]{display:grid;grid-template-rows:auto minmax(0,1fr);}
+#root .app-shell dialog.workspace-modal.wide{width:min(880px,calc(100vw - 32px));}
+.workspace-modal::backdrop{background:rgb(36 50 37 / 27%);backdrop-filter:blur(8px);}
+#root .app-shell .workspace-modal>.modal-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0;padding:17px 20px;border-bottom:1px solid #e1e8db;background:#f7faf3;}
+#root .app-shell .workspace-modal>.modal-heading h2{margin:0;min-width:0;font-size:17px !important;line-height:1.4;}
+#root .app-shell .workspace-modal>.modal-heading .icon-btn{flex:none;}
+#root .app-shell .workspace-modal>.modal-heading>div{min-width:0;}
+#root .app-shell dialog.workspace-modal.furniture-library{width:min(1040px,calc(100vw - 32px));max-width:none;max-height:min(90dvh,980px);}
+#root .app-shell dialog.workspace-modal.furniture-library>.modal-heading{position:static;margin:0;padding:18px 24px;border-radius:0;}
+#root .app-shell .furniture-library>.workspace-modal-body{padding:18px 24px 24px;}
+#root .app-shell .furniture-library .owned-furniture-card .furniture-actions{margin-top:auto;padding-top:5px;}
+#root .app-shell .workspace-modal-body{min-height:0;padding:14px 20px 20px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#becdb4 transparent;}
+#root .app-shell .workspace-modal-body .saved-row{width:100%;min-width:0;margin-bottom:7px;padding:11px 12px;border-radius:7px !important;text-align:left;}
+#root .app-shell .workspace-modal-body .saved-row>svg{flex:none;width:16px;height:16px;}
+#root .app-shell .workspace-modal-body .saved-row>span{display:grid;gap:4px;flex:1;min-width:0;}
+#root .app-shell .workspace-modal-body .saved-row strong{font-size:12px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#root .app-shell .workspace-modal-body .saved-row small{font-size:10px;line-height:1.4;}
+@media(max-width:600px){#root .app-shell dialog.workspace-modal{width:calc(100vw - 24px);max-height:calc(100dvh - 40px);} #root .app-shell .workspace-modal>.modal-heading{padding:13px 15px;} #root .app-shell .workspace-modal-body{padding:12px 14px 16px;} #root .app-shell dialog.workspace-modal.furniture-library{width:calc(100vw - 24px);max-height:calc(100dvh - 32px);} #root .app-shell dialog.workspace-modal.furniture-library>.modal-heading{padding:14px 16px;} #root .app-shell .furniture-library>.workspace-modal-body{padding:14px 16px 18px;}}
+@media(max-width:480px){#root .app-shell .furniture-library .owned-furniture-card{grid-template-rows:auto auto 1fr auto;} #root .app-shell .furniture-library .owned-furniture-card>:is(img,.furniture-card-preview){grid-row:1 / span 3;} #root .app-shell .furniture-library .owned-furniture-card .furniture-actions{grid-column:1 / -1;grid-row:4;}}

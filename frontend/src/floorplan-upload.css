@@ -1,0 +1,44 @@
+#root .app-shell .floorplan-upload-dialog{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 40px);margin:auto;padding:28px;border:1px solid #fff;border-radius:16px;color:var(--text-primary);background:linear-gradient(145deg,#fcfdf9,#f0f5eb);box-shadow:0 24px 90px rgb(30 51 31 / 18%);overflow:auto;}
+.floorplan-upload-dialog::backdrop{background:rgb(31 45 33 / 28%);backdrop-filter:blur(8px);}
+.floorplan-upload-heading{display:flex;align-items:center;gap:13px;}
+.floorplan-upload-mark{display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #dce8d4;border-radius:11px;background:#eaf2e3;color:#56794d;}
+.floorplan-upload-heading .icon-btn{margin-left:auto;align-self:flex-start;}
+.upload-eyebrow{color:#8a9782;font-size:10px;letter-spacing:1.5px;}
+#root .app-shell .floorplan-upload-dialog .floorplan-upload-heading h2{margin:2px 0 0;font-size:23px !important;font-weight:600;line-height:1.35;letter-spacing:-.5px;}
+.floorplan-upload-intro{margin:16px 0 19px;color:#71806b;font-size:13px;line-height:1.7;}
+#root .app-shell .floorplan-upload-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 20px;padding:0;list-style:none;color:#909a89;}
+#root .app-shell .floorplan-upload-steps li{position:relative;display:flex;align-items:center;gap:7px;min-width:0;padding:0 0 10px;font-size:12px !important;line-height:18px;white-space:nowrap;}
+#root .app-shell .floorplan-upload-steps li>span{font-size:inherit !important;font-weight:inherit !important;line-height:18px;}
+#root .app-shell .floorplan-upload-steps li::after{content:"";position:absolute;inset:auto 0 0;height:2px;border-radius:2px;background:#e3e9dd;transition:background-color .2s;}
+#root .app-shell .floorplan-upload-steps .upload-step-index{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:5px;font-size:10px !important;font-weight:500 !important;line-height:18px;font-variant-numeric:tabular-nums;color:#99a391;background:#eef2e9;}
+#root .app-shell .floorplan-upload-steps li.current{color:#415d3f;font-weight:600 !important;}
+#root .app-shell .floorplan-upload-steps li.current .upload-step-index{color:#fff;background:#5c7d54;}
+#root .app-shell .floorplan-upload-steps li.current::after{background:#6c8b61;}
+#root .app-shell .floorplan-upload-steps li.complete{color:#7c9071;}
+#root .app-shell .floorplan-upload-steps li.complete .upload-step-index{color:#6c895e;background:#e8f0e1;}
+#root .app-shell .floorplan-upload-steps li.complete::after{background:#bbceb0;}
+.floorplan-dropzone{position:relative;min-height:245px;border:1px dashed #bdcdb2;border-radius:11px;background:rgb(255 255 255 / 64%);transition:background-color .2s,border-color .2s;overflow:hidden;}
+.floorplan-dropzone.dragging{background:#e8f1df;border-color:#5a8150;}
+#root .app-shell .floorplan-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:245px;padding:24px;border:0;background:transparent;color:#6f7c68;}
+.upload-image-icon{display:grid;place-items:center;width:68px;height:68px;margin-bottom:5px;border-radius:15px;border:1px solid #e1e9db;background:linear-gradient(150deg,#fbfdf8,#edf4e7);color:#7b9870;}
+.floorplan-pick strong{font-size:14px;font-weight:500;}
+.floorplan-pick>span:last-child{font-size:11px;color:#95a08b;}
+.floorplan-selected-preview{height:250px;padding:14px;background:repeating-linear-gradient(0deg,transparent,transparent 19px,#eaf0e5 20px),repeating-linear-gradient(90deg,#f8fbf5,#f8fbf5 19px,#eaf0e5 20px);}
+.floorplan-selected-preview img{width:100%;height:100%;object-fit:contain;}
+.floorplan-selected-file{display:flex;gap:9px;align-items:center;padding:11px 13px;border-top:1px solid #e6ecdf;color:#7a8970;}
+.floorplan-selected-file>div{display:grid;gap:3px;min-width:0;flex:1;}
+.floorplan-selected-file strong{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.floorplan-selected-file small{font-size:10px;color:#97a18e;}
+.floorplan-selected-file .text-btn{flex:none;font-size:11px;}
+.floorplan-recognizing{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgb(249 252 245 / 90%);backdrop-filter:blur(4px);color:#5f7e51;}
+.floorplan-recognizing strong{font-size:14px;font-weight:500;}
+.floorplan-recognizing span{font-size:11px;color:#88967c;}
+.floorplan-upload-guidance{display:flex;gap:10px;align-items:flex-start;margin:17px 0 23px;color:#8b9a80;}
+.floorplan-upload-guidance svg{flex:none;margin-top:3px;}
+.floorplan-upload-guidance p{margin:0;line-height:1.7;font-size:12px;color:#85917c;}
+.floorplan-upload-footer{display:flex;justify-content:flex-end;gap:9px;padding-top:17px;border-top:1px solid #e1e8da;}
+.floorplan-upload-error{padding:10px 12px;border:1px solid #eed7c4;border-radius:8px;background:#fff7ef;color:#a16b42;font-size:12px;line-height:1.6;}
+.spin{animation:floorplan-spin 1s linear infinite;}
+@keyframes floorplan-spin{to{rotate:360deg;}}
+@media(max-width:600px){#root .app-shell .floorplan-upload-dialog{padding:20px;} #root .app-shell .floorplan-upload-dialog .floorplan-upload-heading h2{font-size:20px !important;} #root .app-shell .floorplan-upload-steps{gap:10px;} #root .app-shell .floorplan-upload-steps li{gap:5px;font-size:11px !important;} .floorplan-selected-preview{height:210px;}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none;}#root .app-shell .floorplan-upload-steps li::after{transition:none;}}

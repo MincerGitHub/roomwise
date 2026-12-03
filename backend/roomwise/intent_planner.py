@@ -73,7 +73,7 @@ center_item把一件现有落地实体家具放在房间中心附近，itemIds�
 这三种目标都生成待检查和预览的候选，不能翻译成普通move、不能解锁、不能删除家具。
 例：“你自己决定，总之把中间空间留大一点”对应clear_center；“把床移到房间中间，如果被其他家具挡住就移开它”对应center_item。
 clear_center当前使用程序计算的空地尺寸，不支持在计划里指定长度或面积；如用户明确要求数值尺寸，整次clarify，不要丢弃数值。
-bedside床头柜放床头边：itemIds必须是nightstand类别，targetId必须是真实的床家具ID
+bedside床头家具放床头边：itemIds必须是nightstand床头柜或floor_lamp落地灯类别，targetId必须是真实的床家具ID；“落地灯放在床头”使用bedside+side=either，在床头两侧找位置，不能把灯放到床垫上或床头板后的墙里。
 (double_bed/single_bed/kids_bed)，side='left'左侧/'right'右侧/'either'任意侧。
 vanity_seating梳妆椅摆在梳妆镜/梳妆台前：itemIds必须是现有椅子类别，targetId必须是真实的dressing_table家具ID；椅子应面朝桌面。
 face_item让一件家具的正面朝向另一件现有家具：itemIds恰好一个，targetId必须是另一件实体家具ID；若目标未锁定，可先为它搜索可用摆位，再保持该候选中的目标位置并调整主体朝向。按家具声明的正面方向计算，与相机无关。
@@ -377,8 +377,8 @@ def validate_plan_against_scene(plan: IntentPlan | dict, scene: dict):
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", op.targetId):
                 raise ValueError("窗户 ID 暂不能安全转换为文字指令。")
         elif op.name == "bedside":
-            if any(items[item_id]["category"] != "nightstand" for item_id in op.itemIds):
-                raise ValueError("床头关系只支持床头柜。")
+            if any(items[item_id]["category"] not in {"nightstand", "floor_lamp"} for item_id in op.itemIds):
+                raise ValueError("床头关系只支持床头柜和落地灯。")
             beds = {item_id: item for item_id, item in items.items() if item["category"] in ("double_bed", "single_bed", "kids_bed")}
             if op.targetId is None and len(beds) == 1:
                 op.targetId = next(iter(beds))

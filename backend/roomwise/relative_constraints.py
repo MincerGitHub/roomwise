@@ -35,6 +35,15 @@ def _axes(target, direction):
     return None
 
 
+def _maximum_gap(item, target, preference):
+    # A TV opposite a seat is not an adjacent piece of furniture. The wall
+    # fixes its distance; viewing and obstruction checks still gate acceptance.
+    if (item.get("category") == "wall_tv" and target.get("category") in {"sofa", "armchair", "chair", "stool"}
+            and preference.get("direction") == "front"):
+        return None
+    return MAX_RELATIVE_GAP
+
+
 def evaluate_relative_position(item, target, preference):
     """Check target-local side, non-overlap gap and meaningful lateral overlap."""
     direction = preference.get("direction")
@@ -57,21 +66,29 @@ def evaluate_relative_position(item, target, preference):
     required_overlap = min(MIN_LATERAL_OVERLAP,
                            min(target_side_max - target_side_min,
                                item_side_max - item_side_min) * .25)
-    satisfied = (MIN_RELATIVE_GAP - 1e-6 <= gap <= MAX_RELATIVE_GAP + 1e-6
+    max_gap = _maximum_gap(item, target, preference)
+    satisfied = (gap >= MIN_RELATIVE_GAP - 1e-6 and (max_gap is None or gap <= max_gap + 1e-6)
                  and overlap >= required_overlap - 1e-6)
     names = {"front": "前方", "back": "后方", "left": "左侧", "right": "右侧"}
     return {**base, "satisfied": satisfied,
             "message": f"{item['label']}需位于{target['label']}{names[direction]}，并与目标家具保持可用间距。"
                        + ("当前满足。" if satisfied else "当前未满足。"),
-            "metrics": {"gapMeters": round(gap, 3), "maxGapMeters": MAX_RELATIVE_GAP,
+            "metrics": {"gapMeters": round(gap, 3), "maxGapMeters": max_gap,
                         "lateralOverlapMeters": round(overlap, 3),
                         "minLateralOverlapMeters": round(required_overlap, 3)}}
 
 
-def relative_position_placements(item, target, preference):
+def relative_position_placements(item, target, preference, room=None):
     """Yield deterministic target-local poses; keep target and item sizes intact."""
     axes = _axes(target, preference.get("direction"))
     if axes is None or item.get("locked"):
+        return
+    from .supports import WALL_APPLIANCES
+    if item.get("category") in WALL_APPLIANCES and room is not None:
+        from .wall_placements import appliance_placements
+        for candidate in appliance_placements(item, room):
+            if evaluate_relative_position(candidate, target, preference)["satisfied"]:
+                yield candidate
         return
     axis, lateral, positive = axes
     target_min, target_max = _interval(target, axis)

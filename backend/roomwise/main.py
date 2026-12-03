@@ -18,7 +18,7 @@ from .command_service import interpret_command
 from .intent_planner import language_status
 from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
-from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate
+from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, ValidateRequest, FurnitureRoomRequest, Scene
 from .storage import SceneStore, VersionConflict, runtime_directory
 from .furniture_api import router as furniture_router, close_service as close_furniture_service
 
@@ -92,20 +92,38 @@ def get_startup_scene():
     return {"scene": startup_scene()}
 
 
-@app.post("/validate")
-def validate(request: SceneRequest):
-    from .window_constraints import evaluate_layout_requirements
-    from .bedside_constraints import evaluate_bedside_groups
-    from .functional_constraints import evaluate_functional_spaces
+@app.get("/house-example")
+def house_example():
+    from .house_example import house_example_scene
+    # Reuse the shared GLBs; opening an example never saves a scene or adds
+    # an asset to the user's furniture library.
+    return {"scene": house_example_scene()}
 
-    scene = request.scene.model_dump()
-    return {**validate_scene(scene), "requirements": evaluate_layout_requirements(scene),
-            "functionalRelations": evaluate_bedside_groups(scene), "functionalSpaces": evaluate_functional_spaces(scene)}
+
+@app.post("/validate")
+def validate(request: ValidateRequest):
+    from .house_validation import validate_layout
+    return validate_layout(request.scene.model_dump(), request.scope, request.baseline.model_dump() if request.baseline else None)
 
 
 @app.post("/generate")
 def generate(request: GenerateRequest):
-    return generate_layouts(request.scene.model_dump(), request.mode, request.count, request.seed)
+    from .house_layout import generate_scoped_layouts
+    return generate_scoped_layouts(request.scene.model_dump(), request.mode, request.count, request.seed, request.scope)
+
+
+@app.post("/house/furniture-room")
+def change_furniture_room(request: FurnitureRoomRequest):
+    from .room_assignment import move_furniture_room
+    from .house_validation import validate_layout
+    try:
+        scene, transfers = move_furniture_room(request.scene.model_dump(), request.itemId, request.targetRoomId)
+        scene = Scene.model_validate(scene).model_dump()
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return {"scene": scene, "roomTransfers": transfers, "validation": validate_layout(scene),
+            "message": "已调整所属房间。"+("台面承托或明确关联的家具已一同移动。" if len(transfers) > 1 else "")+
+                       "请生成布局或调整摆放，再检查空间；可以撤销。"}
 
 
 @app.post("/command")

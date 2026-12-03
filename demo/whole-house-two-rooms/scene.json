@@ -1,0 +1,884 @@
+{
+  "id": "whole-house-example",
+  "name": "全屋示例：客厅与卧室",
+  "version": 0,
+  "room": {
+    "width": 5.2,
+    "depth": 4.2,
+    "height": 2.7,
+    "polygon": [
+      [
+        5.2,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        4.2
+      ],
+      [
+        5.2,
+        4.2
+      ]
+    ],
+    "referenceImageUrl": null,
+    "door": {
+      "wall": "west",
+      "offset": 2.8000000000000003,
+      "width": 0.9,
+      "clearance": 0.9
+    },
+    "windows": [],
+    "wallSegments": [
+      {
+        "id": "south-part-0",
+        "x1": 0.0,
+        "z1": 0.0,
+        "x2": 5.2,
+        "z2": 0.0,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "north-part-1",
+        "x1": 5.2,
+        "z1": 4.2,
+        "x2": 0.0,
+        "z2": 4.2,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "west-part-0",
+        "x1": 0.0,
+        "z1": 4.2,
+        "x2": 0.0,
+        "z2": 0.0,
+        "thickness": 0.12,
+        "height": 2.7
+      },
+      {
+        "id": "middle-part-0",
+        "x1": 5.2,
+        "z1": 0.0,
+        "x2": 5.2,
+        "z2": 4.2,
+        "thickness": 0.12,
+        "height": 2.7
+      }
+    ],
+    "openings": [
+      {
+        "id": "entry",
+        "kind": "door",
+        "wallId": "west-part-0",
+        "offset": 0.5,
+        "width": 0.9,
+        "sillHeight": 0.0,
+        "height": 2.1
+      },
+      {
+        "id": "between",
+        "kind": "door",
+        "wallId": "middle-part-0",
+        "offset": 0.5,
+        "width": 0.9,
+        "sillHeight": 0.0,
+        "height": 2.1
+      }
+    ],
+    "spaces": [],
+    "measurements": null
+  },
+  "items": [
+    {
+      "id": "sofa-1",
+      "label": "客厅沙发",
+      "category": "sofa",
+      "width": 1.9,
+      "depth": 0.85,
+      "height": 0.8,
+      "x": 2.6,
+      "z": 3.5,
+      "rotation": 180.0,
+      "locked": false,
+      "keep": true,
+      "source": "brought",
+      "assetUrl": null,
+      "photoUrl": null
+    },
+    {
+      "id": "coffee-1",
+      "label": "茶几",
+      "category": "coffee_table",
+      "width": 0.9,
+      "depth": 0.5,
+      "height": 0.42,
+      "x": 2.6,
+      "z": 2.3,
+      "rotation": 0.0,
+      "locked": false,
+      "keep": true,
+      "source": "brought",
+      "assetUrl": null,
+      "photoUrl": null
+    },
+    {
+      "id": "armchair-1",
+      "label": "阅读扶手椅",
+      "category": "armchair",
+      "width": 0.75,
+      "depth": 0.8,
+      "height": 0.85,
+      "x": 4.6,
+      "z": 1.1,
+      "rotation": 270.0,
+      "locked": false,
+      "keep": true,
+      "source": "brought",
+      "assetUrl": null,
+      "photoUrl": null
+    },
+    {
+      "id": "bookshelf-1",
+      "label": "客厅书架",
+      "category": "bookshelf",
+      "width": 0.8,
+      "depth": 0.3,
+      "height": 1.8,
+      "x": 0.45,
+      "z": 3.5,
+      "rotation": 90.0,
+      "locked": false,
+      "keep": true,
+      "source": "brought",
+      "assetUrl": null,
+      "photoUrl": null
+    }
+  ],
+  "preferences": [],
+  "house": {
+    "structure": {
+      "width": 10.4,
+      "depth": 4.2,
+      "height": 2.7,
+      "polygon": null,
+      "referenceImageUrl": null,
+      "door": null,
+      "windows": [],
+      "wallSegments": [
+        {
+          "id": "south-part-0",
+          "x1": 0.0,
+          "z1": 0.0,
+          "x2": 5.2,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "south-part-1",
+          "x1": 5.2,
+          "z1": 0.0,
+          "x2": 10.4,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "east-part-0",
+          "x1": 10.4,
+          "z1": 0.0,
+          "x2": 10.4,
+          "z2": 4.2,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "north-part-0",
+          "x1": 10.4,
+          "z1": 4.2,
+          "x2": 5.2,
+          "z2": 4.2,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "north-part-1",
+          "x1": 5.2,
+          "z1": 4.2,
+          "x2": 0.0,
+          "z2": 4.2,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "west-part-0",
+          "x1": 0.0,
+          "z1": 4.2,
+          "x2": 0.0,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.7
+        },
+        {
+          "id": "middle-part-0",
+          "x1": 5.2,
+          "z1": 0.0,
+          "x2": 5.2,
+          "z2": 4.2,
+          "thickness": 0.12,
+          "height": 2.7
+        }
+      ],
+      "openings": [
+        {
+          "id": "entry",
+          "kind": "door",
+          "wallId": "west-part-0",
+          "offset": 0.5,
+          "width": 0.9,
+          "sillHeight": 0.0,
+          "height": 2.1
+        },
+        {
+          "id": "between",
+          "kind": "door",
+          "wallId": "middle-part-0",
+          "offset": 0.5,
+          "width": 0.9,
+          "sillHeight": 0.0,
+          "height": 2.1
+        }
+      ],
+      "spaces": [
+        {
+          "id": "living",
+          "name": "Living room",
+          "polygon": [
+            [
+              5.2,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.2
+            ],
+            [
+              5.2,
+              4.2
+            ]
+          ]
+        },
+        {
+          "id": "bedroom",
+          "name": "Bedroom",
+          "polygon": [
+            [
+              10.4,
+              0.0
+            ],
+            [
+              5.2,
+              0.0
+            ],
+            [
+              5.2,
+              4.2
+            ],
+            [
+              10.4,
+              4.2
+            ]
+          ]
+        }
+      ],
+      "measurements": null
+    },
+    "rooms": [
+      {
+        "id": "living",
+        "name": "客厅",
+        "originX": 0.0,
+        "originZ": 0.0,
+        "room": {
+          "width": 5.2,
+          "depth": 4.2,
+          "height": 2.7,
+          "polygon": [
+            [
+              5.2,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.2
+            ],
+            [
+              5.2,
+              4.2
+            ]
+          ],
+          "referenceImageUrl": null,
+          "door": {
+            "wall": "west",
+            "offset": 2.8000000000000003,
+            "width": 0.9,
+            "clearance": 0.9
+          },
+          "windows": [],
+          "wallSegments": [
+            {
+              "id": "south-part-0",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 5.2,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "north-part-1",
+              "x1": 5.2,
+              "z1": 4.2,
+              "x2": 0.0,
+              "z2": 4.2,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "west-part-0",
+              "x1": 0.0,
+              "z1": 4.2,
+              "x2": 0.0,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "middle-part-0",
+              "x1": 5.2,
+              "z1": 0.0,
+              "x2": 5.2,
+              "z2": 4.2,
+              "thickness": 0.12,
+              "height": 2.7
+            }
+          ],
+          "openings": [
+            {
+              "id": "entry",
+              "kind": "door",
+              "wallId": "west-part-0",
+              "offset": 0.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            },
+            {
+              "id": "between",
+              "kind": "door",
+              "wallId": "middle-part-0",
+              "offset": 0.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            }
+          ],
+          "spaces": [],
+          "measurements": null
+        },
+        "items": [
+          {
+            "id": "sofa-1",
+            "label": "客厅沙发",
+            "category": "sofa",
+            "width": 1.9,
+            "depth": 0.85,
+            "height": 0.8,
+            "x": 2.6,
+            "z": 3.5,
+            "rotation": 180.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          },
+          {
+            "id": "coffee-1",
+            "label": "茶几",
+            "category": "coffee_table",
+            "width": 0.9,
+            "depth": 0.5,
+            "height": 0.42,
+            "x": 2.6,
+            "z": 2.3,
+            "rotation": 0.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          },
+          {
+            "id": "armchair-1",
+            "label": "阅读扶手椅",
+            "category": "armchair",
+            "width": 0.75,
+            "depth": 0.8,
+            "height": 0.85,
+            "x": 4.6,
+            "z": 1.1,
+            "rotation": 270.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          },
+          {
+            "id": "bookshelf-1",
+            "label": "客厅书架",
+            "category": "bookshelf",
+            "width": 0.8,
+            "depth": 0.3,
+            "height": 1.8,
+            "x": 0.45,
+            "z": 3.5,
+            "rotation": 90.0,
+            "locked": false,
+            "keep": true,
+            "source": "brought",
+            "assetUrl": null,
+            "photoUrl": null
+          }
+        ],
+        "preferences": []
+      },
+      {
+        "id": "bedroom",
+        "name": "卧室",
+        "originX": 5.2,
+        "originZ": 0.0,
+        "room": {
+          "width": 5.2,
+          "depth": 4.2,
+          "height": 2.7,
+          "polygon": [
+            [
+              5.2,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              4.2
+            ],
+            [
+              5.2,
+              4.2
+            ]
+          ],
+          "referenceImageUrl": null,
+          "door": {
+            "wall": "west",
+            "offset": 0.5,
+            "width": 0.9,
+            "clearance": 0.9
+          },
+          "windows": [],
+          "wallSegments": [
+            {
+              "id": "south-part-1",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 5.2,
+              "z2": 0.0,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "east-part-0",
+              "x1": 5.2,
+              "z1": 0.0,
+              "x2": 5.2,
+              "z2": 4.2,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "north-part-0",
+              "x1": 5.2,
+              "z1": 4.2,
+              "x2": 0.0,
+              "z2": 4.2,
+              "thickness": 0.12,
+              "height": 2.7
+            },
+            {
+              "id": "middle-part-0",
+              "x1": 0.0,
+              "z1": 0.0,
+              "x2": 0.0,
+              "z2": 4.2,
+              "thickness": 0.12,
+              "height": 2.7
+            }
+          ],
+          "openings": [
+            {
+              "id": "between",
+              "kind": "door",
+              "wallId": "middle-part-0",
+              "offset": 0.5,
+              "width": 0.9,
+              "sillHeight": 0.0,
+              "height": 2.1
+            }
+          ],
+          "spaces": [],
+          "measurements": null
+        },
+        "items": [
+          {
+            "id": "bed-1",
+            "label": "Hunyuan·蓝灰软包双人床",
+            "category": "double_bed",
+            "width": 2.099,
+            "depth": 2.1,
+            "height": 0.99,
+            "x": 3.78,
+            "z": 2.95,
+            "rotation": 180.0,
+            "locked": false,
+            "keep": false,
+            "source": "brought",
+            "assetUrl": "/uploads/assets/53b1684b11f64b0ba8342b9160783807.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "74bc4976d05c4bf7a3b5f6dd4b0082f9",
+            "furnitureSnapshot": {
+              "version": 1,
+              "label": "Hunyuan·蓝灰软包双人床",
+              "category": "double_bed",
+              "width": 2.099,
+              "depth": 2.1,
+              "height": 0.99,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "fabric",
+                "hasBack": null,
+                "hasArms": null,
+                "hasLegs": null,
+                "drawerCount": null,
+                "doorCount": null,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "negative_z",
+              "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261123",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          },
+          {
+            "id": "cabinet-1",
+            "label": "Hunyuan·中式花格柜",
+            "category": "cabinet",
+            "width": 1.93,
+            "depth": 0.351,
+            "height": 1.6,
+            "x": 1.15,
+            "z": 3.9,
+            "rotation": 180.0,
+            "locked": true,
+            "keep": false,
+            "source": "existing",
+            "assetUrl": "/uploads/assets/2c24784b85fb4fc6962fc05edd77b3e4.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "6df962711fd542ce9f7f9c68cfa5e05f",
+            "furnitureSnapshot": {
+              "version": 1,
+              "label": "Hunyuan·中式花格柜",
+              "category": "cabinet",
+              "width": 1.93,
+              "depth": 0.351,
+              "height": 1.6,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "wood",
+                "hasBack": null,
+                "hasArms": null,
+                "hasLegs": null,
+                "drawerCount": null,
+                "doorCount": 4,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "positive_z",
+              "subtype": "Hunyuan Release生成模型；比例估算；非实测",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261122",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          },
+          {
+            "id": "table-1",
+            "label": "Hunyuan·扭柱圆桌",
+            "category": "table",
+            "width": 1.002,
+            "depth": 1.002,
+            "height": 0.75,
+            "x": 1.5,
+            "z": 1.45,
+            "rotation": 0.0,
+            "locked": false,
+            "keep": false,
+            "source": "brought",
+            "assetUrl": "/uploads/assets/87af00f3c3c94dc08b2dbfd796c408ea.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "3bc0ee405307491e92473b0c99a4077f",
+            "furnitureSnapshot": {
+              "version": 1,
+              "label": "Hunyuan·扭柱圆桌",
+              "category": "table",
+              "width": 1.002,
+              "depth": 1.002,
+              "height": 0.75,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "wood",
+                "hasBack": null,
+                "hasArms": null,
+                "hasLegs": null,
+                "drawerCount": null,
+                "doorCount": null,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "positive_z",
+              "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261123",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          },
+          {
+            "id": "chair-1",
+            "label": "Hunyuan·蓝背办公椅",
+            "category": "chair",
+            "width": 0.541,
+            "depth": 0.668,
+            "height": 0.9,
+            "x": 1.5,
+            "z": 2.435,
+            "rotation": 180.0,
+            "locked": false,
+            "keep": false,
+            "source": "brought",
+            "assetUrl": "/uploads/assets/6a81c1600aef49bc9e2d37bbdb38aabd.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "7efd1cacb6ae4d7782a282729f3a8ec1",
+            "furnitureSnapshot": {
+              "version": 1,
+              "label": "Hunyuan·蓝背办公椅",
+              "category": "chair",
+              "width": 0.541,
+              "depth": 0.668,
+              "height": 0.9,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "mixed",
+                "hasBack": true,
+                "hasArms": true,
+                "hasLegs": true,
+                "drawerCount": null,
+                "doorCount": null,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "positive_z",
+              "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261123",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          },
+          {
+            "id": "lamp-1",
+            "label": "Hunyuan·白罩落地灯",
+            "category": "floor_lamp",
+            "width": 0.641,
+            "depth": 0.445,
+            "height": 1.5,
+            "x": 4.65,
+            "z": 0.55,
+            "rotation": 0.0,
+            "locked": false,
+            "keep": false,
+            "source": "brought",
+            "assetUrl": "/uploads/assets/502593967dad4965ad932c1a81cc2b9b.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "20f514e186b642a5957fbb8a3ca72c67",
+            "furnitureSnapshot": {
+              "version": 1,
+              "label": "Hunyuan·白罩落地灯",
+              "category": "floor_lamp",
+              "width": 0.705,
+              "depth": 0.489,
+              "height": 1.65,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "mixed",
+                "hasBack": null,
+                "hasArms": null,
+                "hasLegs": null,
+                "drawerCount": null,
+                "doorCount": null,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "positive_z",
+              "subtype": "Hunyuan 11-23生成模型；模型比例估算；非实测",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261123",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          },
+          {
+            "id": "ac-1",
+            "label": "Hunyuan·白色壁挂空调",
+            "category": "air_conditioner",
+            "width": 0.9,
+            "depth": 0.2,
+            "height": 0.3,
+            "x": 0.12,
+            "z": 2.4,
+            "y": 2.2,
+            "rotation": 90.0,
+            "locked": false,
+            "keep": false,
+            "source": "brought",
+            "assetUrl": "/uploads/assets/3fd954052e9f445183a451c5126291cd.glb",
+            "photoUrl": null,
+            "furnitureAssetId": "77eadd6878c1429e8c18d385ad11473c",
+            "furnitureSnapshot": {
+              "version": 2,
+              "label": "Hunyuan·白色壁挂空调",
+              "category": "air_conditioner",
+              "width": 0.9,
+              "depth": 0.2,
+              "height": 0.3,
+              "dimensionsConfirmed": true,
+              "parameters": {
+                "primaryColor": null,
+                "secondaryColor": null,
+                "material": "mixed",
+                "hasBack": null,
+                "hasArms": null,
+                "hasLegs": null,
+                "drawerCount": null,
+                "doorCount": null,
+                "shelfCount": null,
+                "seatCount": null,
+                "seatHeightRatio": null
+              },
+              "dimensionSources": {
+                "width": "user",
+                "depth": "user",
+                "height": "user"
+              },
+              "photoUrls": [],
+              "frontDirection": "positive_z",
+              "subtype": "Hunyuan生成模型；高30cm、厚20cm按用户指定；宽度为比例估算",
+              "styleTags": [
+                "Hunyuan新版",
+                "Release-20261125",
+                "估算尺寸",
+                "非实测"
+              ]
+            }
+          }
+        ],
+        "preferences": []
+      }
+    ],
+    "entryOpeningId": "entry"
+  },
+  "activeRoomId": "living"
+}

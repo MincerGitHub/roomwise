@@ -9,7 +9,7 @@ test('a fresh runtime opens all six shared furniture models and keeps the same l
  const library=await(await page.request.get('/api/furniture')).json();
  expect(library.assets).toEqual([]);
  const initial=await(await page.request.get('/api/startup-scene')).json();
- expect(initial.scene).toEqual(expected);
+ expect(initial.scene).toEqual({...expected,house:null,activeRoomId:null,room:{source:null,referenceImageBounds:null,topology:null,wallSegments:[],openings:[],spaces:[],measurements:null,...expected.room}});
  for(const item of initial.scene.items){
   const asset=await page.request.get(item.assetUrl);
   expect(asset.ok()).toBe(true);

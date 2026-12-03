@@ -31,13 +31,8 @@ def _matches(path, record):
     return stat.st_size == record["bytes"] and _sha256(str(path), stat.st_mtime_ns, stat.st_size) == record["sha256"]
 
 
-def _shared_scene(runtime):
-    """Install only the six declared demo GLBs; never import a user database."""
-    manifest = json.loads((SHARED_PRESET / "manifest.json").read_text(encoding="utf-8"))
-    scene = Scene.model_validate(json.loads((SHARED_PRESET / "scene.json").read_text(encoding="utf-8"))).model_dump()
-    records = manifest["assets"]
-    if manifest.get("version") != 1 or len(records) != len(scene["items"]):
-        raise ValueError("invalid shared preset manifest")
+def _install_assets(runtime, preset, records):
+    """Install declared, verified demo GLBs without overwriting user files."""
     by_url = {}
     for record in records:
         name = record["file"]
@@ -45,14 +40,12 @@ def _shared_scene(runtime):
             raise ValueError("invalid demo asset path")
         if type(record["bytes"]) is not int or not 20 <= record["bytes"] <= 50 * 1024 * 1024:
             raise ValueError("invalid demo asset size")
-        if not _matches(SHARED_PRESET / "models" / name, record):
+        if not _matches(preset / "models" / name, record):
             raise ValueError("shared demo model is missing or changed")
         url = "/uploads/assets/" + name
         if url in by_url:
             raise ValueError("duplicate demo asset")
         by_url[url] = record
-    if {item.get("assetUrl") for item in scene["items"]} != set(by_url):
-        raise ValueError("scene and asset manifest differ")
     with _install_lock:
         # Check every existing destination before adding anything. A user's
         # different file at the same path is never overwritten.
@@ -61,7 +54,7 @@ def _shared_scene(runtime):
             if target.exists() and not _matches(target, record):
                 raise ValueError("demo destination already contains another file")
         for record in records:
-            source = SHARED_PRESET / "models" / record["file"]
+            source = preset / "models" / record["file"]
             target = runtime / "uploads" / "assets" / record["file"]
             if target.exists():
                 continue
@@ -72,6 +65,21 @@ def _shared_scene(runtime):
             except FileExistsError:
                 if not _matches(target, record):
                     raise ValueError("demo destination changed while installing") from None
+    return set(by_url)
+
+
+def _shared_scene(runtime):
+    """Install only the six declared demo GLBs; never import a user database."""
+    manifest = json.loads((SHARED_PRESET / "manifest.json").read_text(encoding="utf-8"))
+    scene = Scene.model_validate(json.loads((SHARED_PRESET / "scene.json").read_text(encoding="utf-8"))).model_dump()
+    records = manifest["assets"]
+    if manifest.get("version") != 1 or len(records) != len(scene["items"]):
+        raise ValueError("invalid shared preset manifest")
+    if any(not re.fullmatch(r"[a-f0-9]{32}\.glb", record["file"]) for record in records):
+        raise ValueError("invalid demo asset path")
+    if {item.get("assetUrl") for item in scene["items"]} != {"/uploads/assets/"+record["file"] for record in records}:
+        raise ValueError("scene and asset manifest differ")
+    _install_assets(runtime, SHARED_PRESET, records)
     scene.update(id="generated-bedroom-demo", version=0)
     return scene
 

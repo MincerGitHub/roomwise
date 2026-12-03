@@ -33,6 +33,43 @@ function appliance(item:Item){
  return group;
 }
 
+const FIXTURES=new Set(['kitchen_counter','kitchen_sink','stove','bathroom_sink','toilet','shower']);
+function fixedFixture(item:Item){
+ const g=new THREE.Group();g.userData.itemId=item.id;
+ const part=(w:number,h:number,d:number,x:number,y:number,z:number,color=0xf0eee7)=>box(g,w,h,d,x,y,z,color);
+ const cylinder=(radius:number,height:number,x:number,y:number,z:number,color:number)=>{const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,20),new THREE.MeshStandardMaterial({color,roughness:.4}));mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;};
+ if(item.category==='toilet'){
+  part(.88,.56,.28,0,.72,-.36);part(.96,.05,.31,0,.975,-.36);
+  part(.48,.4,.58,0,.2,.1);
+  const bowl=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0xf6f5f0,roughness:.3}));bowl.scale.set(.5,.19,.35);bowl.position.set(0,.48,.15);g.add(bowl);
+  const seat=cylinder(.44,.035,0,.64,.13,0xe4e4dc);seat.scale.z=.79;
+  const opening=cylinder(.28,.006,0,.661,.13,0x9ba9a5);opening.scale.z=.84;
+  part(.15,.022,.06,.23,.88,-.208,0xa0aaa5);
+ }else if(item.category==='shower'){
+  part(1,.04,1,0,.02,0);part(.8,.008,.8,0,.044,0,0xdbe2dc);part(.09,.003,.09,.3,.05,.3,0x6d7e79);
+  // Local +z is the open entrance. The -x screen separates the default corner
+  // shower from the toilet; the shower fittings sit against the rear wall.
+  const pane=new THREE.Mesh(new THREE.BoxGeometry(.012,.94,.98),new THREE.MeshPhysicalMaterial({color:0xc7dcd5,transparent:true,opacity:.18,roughness:.12,depthWrite:false}));pane.position.set(-.493,.51,0);g.add(pane);
+  part(.016,.95,.018,-.49,.51,.49,0x879c90);part(.016,.95,.018,-.49,.51,-.49,0x879c90);
+  part(.025,.64,.025,-.15,.59,-.46,0x82948d);part(.27,.015,.23,-.15,.91,-.35,0xa4b4ac);part(.18,.045,.04,-.15,.4,-.43,0x71877b);
+ }else{
+  const sink=item.category==='bathroom_sink'||item.category==='kitchen_sink';
+  part(.97,.9,.94,0,.45,-.02,0xc7cdbf);part(1,.065,1,0,.925,0);
+  for(const x of [-.25,.25]){part(.472,.81,.018,x,.46,.46,0xe5e8dc);part(.12,.012,.025,x,.75,.478,0x7c8c7f);}
+  if(item.category==='stove'){
+   part(.87,.008,.8,0,.964,0,0x333e39);
+   for(const x of [-.23,.23])for(const z of [-.22,.22]){const burner=cylinder(.145,.009,x,.974,z,0x69756b);burner.scale.z=.9;cylinder(.09,.012,x,.984,z,0x303b35);}
+   for(const x of [-.24,-.08,.08,.24])part(.045,.025,.024,x,.85,.48,0x55665c);
+  }else if(sink){
+   part(.71,.008,.64,0,.964,0,0x9daea5);part(.59,.007,.5,0,.97,0,0xc1d1c9);part(.05,.003,.05,0,.975,0,0x6f8178);
+   cylinder(.022,.15,.24,1.02,-.35,0x92a69a);part(.035,.025,.23,.24,1.09,-.25,0x92a69a);
+  }else part(.9,.012,.025,0,.97,-.45,0xd8ddd0);
+ }
+ const bounds=new THREE.Box3().setFromObject(g),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ for(const child of g.children)child.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z));
+ g.scale.set(item.width/size.x,item.height/size.y,item.depth/size.z);return g;
+}
+
 export function parameterKeys(category:string|null): (keyof FurnitureParameters)[]{
  const keys:(keyof FurnitureParameters)[]=['primaryColor','secondaryColor','material'];
  if(['chair','armchair','dressing_chair','stool','sofa'].includes(category||''))keys.push('hasBack','hasArms','hasLegs','seatHeightRatio');
@@ -73,6 +110,7 @@ export function displayFurnitureVertexColors(group:THREE.Object3D){
 }
 
 export function createFurniture(item:Item,parameters?:FurnitureParameters):THREE.Group{
+ if(FIXTURES.has(item.category))return fixedFixture(item);
  if(['laptop','wall_tv','air_conditioner'].includes(item.category))return appliance(item);
  const params=parameters||item.furnitureSnapshot?.parameters;
  if(!params)return legacyFurniture(item);

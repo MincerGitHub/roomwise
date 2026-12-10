@@ -1,14 +1,26 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 import json
 from pathlib import Path
 import sqlite3
 import os
 
 
+_DEFAULT_RUNTIME = str(Path(__file__).resolve().parents[2] / "runtime")
+
+
+@lru_cache(maxsize=16)
+def _resolved_runtime(value,cwd):
+    # Windows path resolution touches the filesystem. Geometry can request this
+    # root thousands of times per search; cache by configured path and cwd.
+    return Path(value).resolve()
+
+
 def runtime_directory():
-    return Path(os.getenv("ROOMWISE_RUNTIME_DIR", str(Path(__file__).resolve().parents[2] / "runtime"))).resolve()
+    value=os.getenv("ROOMWISE_RUNTIME_DIR",_DEFAULT_RUNTIME)
+    return _resolved_runtime(value,None if os.path.isabs(value) else os.getcwd())
 
 
 class VersionConflict(Exception):

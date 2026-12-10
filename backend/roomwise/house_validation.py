@@ -10,6 +10,7 @@ from .bedside_constraints import evaluate_bedside_groups
 from .functional_constraints import evaluate_functional_spaces
 from .geometry import ACCESS_CATEGORIES, footprint, room_polygon, validate_scene
 from .window_constraints import evaluate_layout_requirements
+from .supports import WALL_APPLIANCES
 
 WALK_RADIUS = .15
 
@@ -99,7 +100,7 @@ def check_house_circulation(scene):
         items_by_room[rid] = global_items
         solids = [footprint(item).buffer(WALK_RADIUS, join_style=2) for item in global_items
                   if item["category"] != "rug" and not item.get("supportId")
-                  and (item["category"] not in {"wall_tv", "air_conditioner"} or item.get("y", 0) < 1.8)]
+                  and (item["category"] not in WALL_APPLIANCES or item.get("y", 0) < 1.8)]
         free = shell.buffer(-WALK_RADIUS).difference(unary_union(solids))
         components[rid] = _parts(free)
 
@@ -188,9 +189,15 @@ def check_house_circulation(scene):
 
 def validate_house(scene):
     scene = sync_active_room(scene)
+    from .structural_walls import structural_wall_issues
+    wall_issues = structural_wall_issues(scene)
     room_checks, issues = [], []
     for room in scene["house"]["rooms"]:
         result = validate_room(room_scene(scene, room))
+        local_wall_issues = [issue for issue in wall_issues if issue["roomId"] == room["id"]]
+        if local_wall_issues:
+            result["valid"] = False
+            result["issues"].extend(local_wall_issues)
         room_checks.append({"roomId": room["id"], "roomName": room["name"], "satisfied": room_passes(result), **result})
         issues.extend({**issue, "roomId": room["id"], "message": room["name"]+"："+issue["message"]} for issue in result["issues"])
     circulation = check_house_circulation(scene)
@@ -226,6 +233,11 @@ def validate_layout(scene, scope="room", baseline=None):
                 house["issues"].append({"type": "house_invariant", "severity": "error", "itemIds": [], "message": str(error)})
         return {**house, "houseValidation": house}
     local = validate_room(scene)
+    active_walls = [issue for issue in house["issues"] if issue["type"] == "structural_wall_collision"
+                    and issue.get("roomId") == scene["activeRoomId"]]
+    if active_walls:
+        local["valid"] = False
+        local["issues"].extend(active_walls)
     if baseline and baseline.get("house"):
         before = check_house_circulation(sync_active_room(baseline))
         failures = {row["id"] for row in before["checks"] if not row["satisfied"]}

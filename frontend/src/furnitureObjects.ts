@@ -63,6 +63,7 @@ export class FurnitureObjects{
     const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
     if(!size.toArray().every(value=>Number.isFinite(value)&&value>=.0001)){release(model);failed();return}
     displayFurnitureVertexColors(model);
+    model.traverse(object=>{if(object instanceof THREE.Mesh){const materials=Array.isArray(object.material)?object.material:[object.material];object.castShadow=materials.some(material=>!material.transparent);object.receiveShadow=true;}});
     const center=bounds.getCenter(new THREE.Vector3());model.position.set(-center.x,-bounds.min.y,-center.z);
     release(pending.content);pending.root.remove(pending.content);
     const wrapper=new THREE.Group();wrapper.add(model);pending.root.add(wrapper);

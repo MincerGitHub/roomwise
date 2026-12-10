@@ -341,6 +341,10 @@ body {
 #root .app-shell .editor-workspace.is-fullscreen .sidebar:has(.inspector-fields) { flex:1;min-height:0;overflow:auto; }
 @media(max-width:900px){
  #root .app-shell .sidebar:has(.inspector-fields) { scroll-margin-top:78px; }
+ /* Keep a short inspector tall enough for selection to scroll below the
+    fixed header instead of stopping above a compressed document bottom. */
+ #root .app-shell .editor-workspace:not(.is-fullscreen) .editor-tools .sidebar:has(.inspector-fields) { min-height:calc(100dvh - 96px); }
+ #root .app-shell .editor-workspace:not(.is-fullscreen) .editor-tools .sidebar:has(.inspector-fields) .sidebar-footer { margin-top:auto; }
  #root .app-shell .editor-workspace:has(.inspector-fields):not(.is-fullscreen) .planning-panel { min-height:0; }
  #root .app-shell .editor-workspace .sidebar-content:has(.inspector-fields) { padding:16px; }
  #root .app-shell .inventory-inspector .field :is(input,select) { min-height:40px;height:40px; }

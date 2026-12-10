@@ -5,9 +5,10 @@ from fastapi.testclient import TestClient
 
 from roomwise.house_example import house_example_scene, PRESET
 from roomwise.house_layout import assert_house_invariants, generate_scoped_layouts
-from roomwise.house_validation import validate_house
+from roomwise.house_validation import validate_house, validate_layout
 from roomwise.main import app
 from roomwise.startup_scene import startup_scene
+from roomwise.geometry import validate_scene
 
 
 def test_house_default_installs_on_empty_machines_without_changing_bedroom_or_user_data(tmp_path, monkeypatch):
@@ -26,12 +27,25 @@ def test_house_default_installs_on_empty_machines_without_changing_bedroom_or_us
         assert startup_scene() == bedroom and not bedroom.get("house")
         assert len(scene["house"]["rooms"]) == 3
         items = [i for room in scene["house"]["rooms"] for i in room["items"]]
-        assert len(items) == 13
-        assert sum(bool(i.get("assetUrl")) for i in items) == 7
+        assert len(items) == 20
+        assert sum(bool(i.get("assetUrl")) for i in items) == 12
         fixed = [i for i in items if i["locked"]]
-        assert {i["category"] for i in fixed} == {"kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower"}
+        assert {i["category"] for i in fixed} == {"kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower", "refrigerator", "washing_machine", "water_heater", "wall_tv", "range_hood", "wall_cabinet"}
         assert all(i["roomLocked"] and not i["keep"] for i in fixed)
-        assert all(not i["locked"] for i in items if i.get("assetUrl"))
+        assert sum(not i["locked"] for i in items) == 7
+        supplied = {i["category"]: room["id"] for room in scene["house"]["rooms"] for i in room["items"]
+                    if i["category"] in {"refrigerator", "washing_machine", "water_heater", "toilet", "wall_tv", "range_hood"}}
+        assert supplied == {"refrigerator": "room-0", "wall_tv": "room-0", "range_hood": "room-0", "washing_machine": "room-2", "water_heater": "room-2", "toilet": "room-2"}
+        hood = next(i for i in items if i["category"] == "range_hood")
+        stove = next(i for i in items if i["category"] == "stove")
+        assert hood["locked"] and hood["assetUrl"]
+        assert hood["x"] == stove["x"] and hood["rotation"] == stove["rotation"]
+        assert hood["y"] > stove["height"]
+        kitchen = [i for i in items if i["category"] in {"refrigerator", "kitchen_sink", "stove", "kitchen_counter"}]
+        assert [i["category"] for i in sorted(kitchen,key=lambda i:-i["x"])] == ["refrigerator", "kitchen_sink", "stove", "kitchen_counter"]
+        upper = [i for i in items if i["category"] == "wall_cabinet"]
+        assert len(upper) == 2 and all(i["y"] == hood["y"] and i["locked"] for i in upper)
+        assert min(i["x"] for i in upper) < hood["x"] < max(i["x"] for i in upper)
         for item in items:
             if item.get("assetUrl"):
                 assert (runtime / item["assetUrl"].removeprefix("/")).read_bytes()[:4] == b"glTF"
@@ -68,6 +82,20 @@ def test_default_house_generation_preserves_fixed_facilities_and_room_generation
     for candidate in response["candidates"]:
         assert_house_invariants(scene, candidate["scene"], "room")
     assert original["house"] == scene["house"]
+
+
+def test_fridge_cannot_cross_short_return_wall_even_inside_the_room_polygon(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROOMWISE_RUNTIME_DIR", str(tmp_path))
+    scene = house_example_scene()
+    assert validate_house(scene)["valid"]
+    fridge = next(item for item in scene["items"] if item["id"] == "fridge-1")
+    fridge["x"] = 3.135  # Previously accepted, but overlaps physical wall-6 by 5 cm.
+    assert validate_scene(scene)["valid"]
+    result = validate_house(scene)
+    assert not result["valid"]
+    issue = next(issue for issue in result["issues"] if issue["type"] == "structural_wall_collision")
+    assert issue["itemIds"] == ["fridge-1"] and issue["wallIds"] == ["wall-6"]
+    assert not validate_layout(scene, "room")["valid"]
 
 
 def test_example_api_uses_the_shared_house_preset(tmp_path, monkeypatch):

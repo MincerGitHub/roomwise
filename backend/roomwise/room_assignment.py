@@ -5,12 +5,13 @@ from .bedside_constraints import bedside_assignments
 from .functional_constraints import functional_pairs
 from .geometry import room_polygon
 from .house_validation import room_scene, sync_active_room
+from .supports import WALL_APPLIANCES
 
 RELATION_KINDS = {"bedside", "vanity_seating", "relative_position", "face_item"}
 MAX_ASSIGNMENT_PLANS = 4
 
 
-def furniture_groups(scene, *, include_automatic=True):
+def furniture_groups(scene, *, include_automatic=True, pinned_item_ids=()):
     """Keep existing functional groups and explicit object relations together."""
     result = []
     for room in scene["house"]["rooms"]:
@@ -49,6 +50,8 @@ def furniture_groups(scene, *, include_automatic=True):
                     pins.append(f"{item['label']}已锁定位置与朝向")
                 elif item.get("roomLocked"):
                     pins.append(f"{item['label']}已锁定所属房间")
+                if item["id"] in pinned_item_ids:
+                    pins.append(f"{item['label']}保留安装房间")
             for preference in room["preferences"]:
                 if preference["itemId"] not in ids:
                     continue
@@ -84,7 +87,7 @@ def group_fits(group, room):
 
 def _area(group):
     return sum(item["width"]*item["depth"] for item in group["items"]
-               if item["category"] not in {"rug", "wall_tv", "air_conditioner"} and not item.get("supportId"))
+               if item["category"] != "rug" and item["category"] not in WALL_APPLIANCES and not item.get("supportId"))
 
 
 def _use_cost(group, room):
@@ -105,8 +108,8 @@ def _use_cost(group, room):
     return sum(0. if use in preferred else 1.5 if use == "other" else 4. for preferred in targets)
 
 
-def assignment_plans(scene):
-    groups, rooms = furniture_groups(scene), scene["house"]["rooms"]
+def assignment_plans(scene, *, max_room_items=32, pinned_item_ids=()):
+    groups, rooms = furniture_groups(scene, pinned_item_ids=pinned_item_ids), scene["house"]["rooms"]
     identities = {group["id"]: group["roomId"] for group in groups}
     areas = {room["id"]: room_polygon(room["room"]).area for room in rooms}
     groups.sort(key=lambda group: (not bool(group["pinnedReasons"]), -_area(group)))
@@ -117,7 +120,7 @@ def assignment_plans(scene):
         for cost, assigned, occupied, counts in beam:
             for room in possible:
                 rid, area = room["id"], _area(group)
-                if not group_fits(group, room) or counts[rid]+len(group["items"]) > 32:
+                if not group_fits(group, room) or counts[rid]+len(group["items"]) > max_room_items:
                     continue
                 before, after = occupied[rid]/areas[rid], (occupied[rid]+area)/areas[rid]
                 pressure = 10.*(after**2-before**2) + max(0., after-.65)*20.

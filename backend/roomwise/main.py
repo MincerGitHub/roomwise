@@ -66,13 +66,26 @@ def _video_module():
 
 @app.get("/health")
 def health():
+    from .instructscene.provider import engine_status
     model = learning_status()
     try:
         video = _video_module().video_status()
     except HTTPException:
         video = {"available": False, "name": None, "limitations": ["视频模块不可用"]}
     language = language_status()
-    return {"status": "ok", "application": "roomwise", "version": __version__, "modelLoaded": bool(model.get("loaded", model.get("available", model.get("modelLoaded", False)))), "model": model, "videoDetector": video, "commandParser": "language_model_with_validated_executor" if language.get("enabled") else "offline_restricted_chinese", "language": language, "units": "metres"}
+    return {"status": "ok", "application": "roomwise", "version": __version__, "modelLoaded": bool(model.get("loaded", model.get("available", model.get("modelLoaded", False)))), "model": model, "videoDetector": video, "commandParser": "language_model_with_validated_executor" if language.get("enabled") else "offline_restricted_chinese", "language": language, "units": "metres", "layoutEngines": {"instructscene": engine_status()}}
+
+
+@app.post("/layout-engines/instructscene/check")
+def check_instructscene(request: ValidateRequest):
+    from .instructscene.provider import eligibility, engine_status
+    return {**eligibility(request.scene.model_dump(), request.scope), **engine_status()}
+
+
+@app.post("/layout-engines/constraints/check")
+def check_constraints(request: ValidateRequest):
+    from .constraints import eligibility,engine_status
+    return {**eligibility(request.scene.model_dump(),request.scope),**engine_status()}
 
 
 @app.get("/catalog")

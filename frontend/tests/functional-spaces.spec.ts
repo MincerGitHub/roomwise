@@ -25,7 +25,8 @@ test('declared height conflict is visible and cannot produce accepted candidates
  const result=await(await response).json();
  expect(result.candidates).toEqual([]);
  await expect(page.locator('.generation-info')).toHaveCount(0);
- await expect(page.locator('.toast')).toContainText('未找到满足当前要求的方案');
+ expect(result.diagnostics.message).toContain('功能空间未满足');
+ await expect(page.locator('.toast')).toContainText(result.diagnostics.message);
 });
 
 test('functional repair is checked in preview and profiles survive apply and save',async({page})=>{
@@ -40,7 +41,7 @@ test('functional repair is checked in preview and profiles survive apply and sav
  const result=await(await response).json();
  expect(result.candidates.length).toBeGreaterThan(0);
  expect(result.candidates.every((c:{functionalSpaces:{satisfied:boolean}})=>c.functionalSpaces.satisfied)).toBe(true);
- await page.getByLabel('预览方案 1',{exact:true}).click();
+ await expect(page.locator('.preview-candidates')).toBeVisible();
  await page.locator('.preview-inspection summary').click();
  await expect(page.locator('.preview-check-details').getByRole('region',{name:'功能空间检查'})).toContainText('通过 · 已声明参数');
  await page.locator('.preview-banner').getByRole('button',{name:'应用此方案'}).click();
@@ -70,7 +71,7 @@ test('two tables with added furniture produce usable candidates through preview 
   expect(check.functionalSpaces.satisfied).toBe(true);
   expect(check.functionalSpaces.warnings.every((warning:{required:boolean})=>!warning.required)).toBe(true);
  }
- await page.getByLabel('预览方案 1',{exact:true}).click();
+ await expect(page.locator('.preview-candidates')).toBeVisible();
  await expect(page.locator('.preview-inspection summary')).toContainText('空间检查通过');
  await page.locator('.preview-inspection summary').click();
  await expect(page.locator('.preview-check-details').getByRole('region',{name:'功能空间检查'})).not.toContainText('未满足');

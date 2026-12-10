@@ -84,9 +84,18 @@ def test_high_scored_room_candidate_that_splits_its_two_doors_is_rejected(monkey
     before = check_house_circulation(scene)
     assert before["satisfied"], before
     monkeypatch.setattr(house_layout, "generate_layouts", proposal)
+    # Explicit source doors now reject this disconnected candidate during the
+    # room check, before the additional whole-house circulation comparison.
+    from roomwise.house_validation import validate_room
+    local = {"id": scene["id"], "name": room["name"], "version": 0,
+             "room": scene["room"], "items": deepcopy(scene["items"]), "preferences": []}
+    blocked = proposal(local)["candidates"][0]["scene"]
+    checked = validate_room(blocked)
+    assert checked["metrics"]["accessibility"]["evaluated"]
+    assert checked["metrics"]["reachable"] is False
     response = generate_scoped_layouts(scene, "rules", 1, 42, "room")
     assert not response["candidates"]
-    assert response["diagnostics"]["circulationRejected"]
+    assert response["diagnostics"]["scope"] == "room"
 
 
 def test_existing_issue_in_another_room_does_not_force_it_to_move(monkeypatch):

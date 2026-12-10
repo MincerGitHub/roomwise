@@ -33,8 +33,11 @@ test('GLB layouts generate preview apply and save while retaining locked assets'
  expect(generated.diagnostics.meshCollision.finalValidation).toBe('original_mesh');
  expect(generated.diagnostics.modelError).toBeUndefined();
  await expect(page.locator('.scene-canvas canvas')).toBeVisible();
+ // Generation now opens its first candidate automatically. Returning to the
+ // current layout must recover the original, uncommitted scene.
+ await expect(page.getByRole('group',{name:'切换方案',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'返回当前布局',exact:true}).click();
  await expect(canvas).toHaveAttribute('data-layout',original!);
- if(await page.getByRole('button',{name:'返回当前布局'}).count())await page.getByRole('button',{name:'返回当前布局'}).click();
  for(const candidate of generated.candidates){
   expect(candidate.validation.valid).toBe(true);
   const retained=candidate.scene.items.find((value:{id:string})=>value.id===fixed.id);
@@ -42,9 +45,10 @@ test('GLB layouts generate preview apply and save while retaining locked assets'
   const movable=candidate.scene.items.find((value:{id:string})=>value.id==='glb-movable');
   expect(movable.assetUrl).toBe(assetUrl);expect(movable.furnitureSnapshot).toEqual(retained.furnitureSnapshot);
  }
- await page.locator('.candidate-card').first().locator('button').first().click();
+ await page.getByLabel('展开方案',{exact:true}).click();
+ await page.getByLabel('预览方案 1',{exact:true}).click();
  await expect(page.locator('.preview-banner')).toBeVisible();
- await page.locator('.preview-banner button').nth(1).click();
+ await page.getByRole('button',{name:'应用此方案',exact:true}).click();
  const savedResponse=page.waitForResponse('**/api/scenes/save');await page.getByRole('button',{name:'另存',exact:true}).click();
  const saved=await(await savedResponse).json();
  const restored=await(await page.request.get('/api/scenes/'+saved.id)).json();

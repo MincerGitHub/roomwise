@@ -1,0 +1,7 @@
+{
+  "root": "D:/models/instructscene",
+  "modelPython": "D:/envs/instructscene-model/python.exe",
+  "solverPython": "D:/envs/instructscene-solver/Scripts/python.exe",
+  "seconds": 60,
+  "houseSeconds": 180
+}

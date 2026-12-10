@@ -22,6 +22,11 @@
 .floorplan-node { fill: #fff; stroke: #ce7145; stroke-width: .035; cursor: move; }
 .floorplan-node.horizontal { cursor: ew-resize; }
 .floorplan-node.vertical { cursor: ns-resize; }
+.floorplan-space-node { fill: #fff; stroke: #56836b; stroke-width: .045; cursor: move; }
+.floorplan-space-node:hover { fill: #d6ebe0; }
+.floorplan-space-node.selected { fill: #56836b; stroke: #fff; }
+.floorplan-drawing-line { stroke: #56836b; stroke-width: .045; stroke-dasharray: .14 .08; }
+.floorplan-drawing-node { fill: #56836b; stroke: #fff; stroke-width: .035; }
 .floorplan-space-selectable { cursor: pointer; }
 #root .app-shell .floorplan-workspace .floorplan-space-label { fill: #45564b; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .floorplan-canvas-status { display: flex; justify-content: flex-end; padding: 5px 8px; border-top: 1px solid #e3e9e4; }
@@ -34,6 +39,7 @@
 .floorplan-reference input { width: 100%; }
 .floorplan-inspector .field input { min-height: 30px; height: 30px; padding: 6px 8px; border-radius: 7px; font-size: 11px; }
 .floorplan-measurements span { color: #69766e; font-size: 10px; }
+.floorplan-editor-hint { color: #718177; font-size: 10px; line-height: 1.5; }
 .floorplan-footer { justify-content: flex-end; border-top: 1px solid #dbe3dd; border-bottom: 0; }
 .floorplan-footer > div { display: flex; gap: 8px; }
 .floorplan-save-error { margin: 0; padding: 7px 14px; color: #a53e37; background: #fff4f2; }

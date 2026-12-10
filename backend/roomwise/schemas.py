@@ -70,6 +70,7 @@ class FloorOpening(DataModel):
 class FloorSpace(DataModel):
     id: str
     name: str
+    type: str | None = Field(default=None, max_length=40)
     polygon: list[list[float]]
 
 

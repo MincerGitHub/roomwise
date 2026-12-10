@@ -250,10 +250,15 @@ async def analyze_floorplan(file: UploadFile = File(...)):
 
 @app.post("/floorplan/rooms")
 def floorplan_rooms(update: FloorplanUpdate):
-    from .floorplan import make_house, reconcile_spaces
+    from .floorplan import build_room_topology, make_house, reconcile_spaces
     try:
         room = update.room.model_dump()
         original = update.original.model_dump()
+        # Space polygons are directly editable in the floorplan editor. Preserve
+        # those vertices as the source geometry instead of rebuilding them from
+        # the previous wall topology.
+        if room["spaces"] != original["spaces"]:
+            return make_house(build_room_topology(room, preserve_polygons=True))
         old_walls = {w["id"]: w for w in original["wallSegments"]}
         same_ids = set(old_walls) == {w["id"] for w in room["wallSegments"]}
         sx, sz = room["width"] / original["width"], room["depth"] / original["depth"]

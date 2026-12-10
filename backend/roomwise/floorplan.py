@@ -525,7 +525,7 @@ def _disjoint_room_polygons(spaces: list[dict], polygons: list[Polygon]) -> tupl
     retained = [i for i in range(len(polygons)) if i in resolved]
     return [spaces[i] for i in retained], [resolved[i] for i in retained]
 
-def build_room_topology(room_data: dict) -> dict:
+def build_room_topology(room_data: dict, preserve_polygons: bool = False) -> dict:
     """Fuse room regions with the detected structural wall graph.
 
     Room masks describe occupancy/ownership. The structural mask is the only
@@ -541,11 +541,17 @@ def build_room_topology(room_data: dict) -> dict:
     wall_thickness = float(np.median(thicknesses)) if thicknesses else .12
     simplify_tolerance = max(.06, min(.16, wall_thickness * 1.35))
     ownership_tolerance = max(.10, min(.24, wall_thickness * 2.2))
-    polygons = []
-    for space in spaces:
-        poly = _room_polygon(Polygon(space["polygon"]), simplify_tolerance)
-        polygons.append(poly)
-    spaces, polygons = _disjoint_room_polygons(spaces, polygons)
+    polygons = [Polygon(space["polygon"]) for space in spaces]
+    if preserve_polygons:
+        for index, polygon in enumerate(polygons):
+            if not polygon.is_valid or polygon.area <= .25:
+                raise ValueError(f"房间 {spaces[index]['name']} 的轮廓无效")
+            for other in polygons[:index]:
+                if polygon.intersection(other).area > min(polygon.area, other.area) * .01:
+                    raise ValueError("校对后的房间轮廓重叠，请调整顶点")
+    else:
+        polygons = [_room_polygon(poly, simplify_tolerance) for poly in polygons]
+        spaces, polygons = _disjoint_room_polygons(spaces, polygons)
     for space, poly in zip(spaces, polygons):
         space["polygon"] = [list(point) for point in poly.exterior.coords[:-1]]
     walls = []
@@ -901,4 +907,3 @@ def _distance_to_segment(point, start, end):
         return float(np.linalg.norm(point - start))
     t = np.clip(float((point - start) @ vector) / length2, 0, 1)
     return float(np.linalg.norm(point - (start + vector * t)))
-

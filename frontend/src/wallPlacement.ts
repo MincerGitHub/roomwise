@@ -1,7 +1,7 @@
 import type {Item,Room,Wall} from './types';
 import {overlapsWindow,windowHeights} from './windowGeometry';
 
-export const isWallMounted=(item:Item)=>['wall_tv','air_conditioner'].includes(item.category);
+export const isWallMounted=(item:Item)=>['wall_tv','air_conditioner','water_heater','range_hood','wall_cabinet'].includes(item.category);
 const gap=.02,edge=.03,round=(value:number)=>Math.round(value*100000)/100000;
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
 

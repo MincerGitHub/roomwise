@@ -11,8 +11,8 @@ CATEGORIES = (
     "armchair", "bookshelf", "cabinet", "chair", "children_cabinet", "coffee_table",
     "desk", "double_bed", "dressing_chair", "dressing_table", "kids_bed", "nightstand",
     "shelf", "single_bed", "sofa", "stool", "table", "tv_stand", "wardrobe", "rug", "storage_box", "floor_lamp",
-    "laptop", "wall_tv", "air_conditioner",
-    "kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower",
+    "laptop", "wall_tv", "air_conditioner", "refrigerator", "washing_machine", "water_heater", "range_hood",
+    "kitchen_counter", "kitchen_sink", "stove", "wall_cabinet", "bathroom_sink", "toilet", "shower",
 )
 
 
@@ -351,7 +351,7 @@ class Scene(DataModel):
         for goal in self.roomGoals:
             if goal.kind == "center_item":
                 item = next((item for item in self.items if item.id == goal.itemId), None)
-                if item is None or item.category in {"rug", "wall_tv", "air_conditioner", "laptop"} or item.supportId:
+                if item is None or item.category in {"rug", "wall_tv", "air_conditioner", "water_heater", "range_hood", "wall_cabinet", "laptop"} or item.supportId:
                     raise ValueError("居中目标需要现有的落地实体家具")
             if goal.kind == "clear_door" and self.room.door is None:
                 raise ValueError("门前通道要求需要先设置房门")
@@ -434,7 +434,7 @@ class SceneRequest(DataModel):
 
 class GenerateRequest(SceneRequest):
     scope: Literal["room", "house"] = "room"
-    mode: Literal["rules", "model", "hybrid"] = "hybrid"
+    mode: Literal["rules", "model", "hybrid", "instructscene", "constraints"] = "hybrid"
     count: int = Field(default=3, ge=1, le=5)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
 

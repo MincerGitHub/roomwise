@@ -581,3 +581,14 @@
   #root .app-shell .generation-disclosures :is(.plans-toggle,.requirements-toggle) { padding-inline: 4px !important; gap: 3px; }
   #root .app-shell .editor-workspace .generation-copy h3 { font-size: 15px !important; white-space: nowrap; }
 }
+#root .app-shell .layout-engine-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 14px 0;
+  color: var(--color-text-secondary, #687968);
+  font-size: 12px;
+  line-height: 1.6;
+}
+#root .app-shell .layout-engine-note .btn { min-height: 30px; padding: 4px 10px; font-size: inherit; }

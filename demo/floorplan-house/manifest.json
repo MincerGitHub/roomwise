@@ -7,6 +7,36 @@
       "file": "91fcbeb0b323418cb3bfcaccc5274597.glb",
       "bytes": 3554792,
       "sha256": "a31cdeac24c45c4a59f4104863142fa17ce5faf6b0254114f980b51e0c472617"
+    },
+    {
+      "itemId": "fridge-1",
+      "file": "c7edce4d0f4b805da327125bd7756890.glb",
+      "bytes": 9101788,
+      "sha256": "c7edce4d0f4b805da327125bd77568907aceafaa8ce52cd1a8b75ef40d065cd9"
+    },
+    {
+      "itemId": "washer-1",
+      "file": "94ef0f5a73cf1704d80d3830f71d69cd.glb",
+      "bytes": 5225620,
+      "sha256": "94ef0f5a73cf1704d80d3830f71d69cda375617d78b7a8bffe2152ad552dfd3a"
+    },
+    {
+      "itemId": "heater-1",
+      "file": "3aacf5fffbc97bdbf0748130e33c7fc9.glb",
+      "bytes": 5032488,
+      "sha256": "3aacf5fffbc97bdbf0748130e33c7fc9bf738471ecbe3bebe4c178ec6ed485e2"
+    },
+    {
+      "itemId": "fixed-toilet",
+      "file": "3765a47cdc0a783b2a244fbb39a00ac2.glb",
+      "bytes": 4373560,
+      "sha256": "3765a47cdc0a783b2a244fbb39a00ac261375a71049b57054d5c2762bd6793dd"
+    },
+    {
+      "itemId": "hood-1",
+      "file": "c57d69c55bb77666448a9a0a86af1d2b.glb",
+      "bytes": 948164,
+      "sha256": "c57d69c55bb77666448a9a0a86af1d2b350511cb2dfac9d16616a7392bb0cbd9"
     }
   ],
   "referenceImage": {

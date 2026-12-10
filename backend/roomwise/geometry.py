@@ -13,7 +13,7 @@ import numpy as np
 from shapely.affinity import rotate, translate
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
-from .supports import elevation, separated_vertically, support_errors, top
+from .supports import WALL_APPLIANCES, elevation, separated_vertically, support_errors, top
 from .storage import runtime_directory
 from .mesh_collision import triangle_collision
 from .window_clearance import storage_window_conflicts, storage_window_issues
@@ -22,7 +22,7 @@ from .window_clearance import storage_window_conflicts, storage_window_issues
 SEAT_CATEGORIES = {"chair", "dressing_chair", "stool"}
 TABLE_CATEGORIES = {"desk", "table", "dressing_table", "coffee_table"}
 ACCESS_CATEGORIES = {"double_bed", "single_bed", "kids_bed", "wardrobe", "desk", "table", "sofa", "armchair", "cabinet", "bookshelf", "children_cabinet", "dressing_table", "tv_stand"}
-ACCESS_CATEGORIES |= {"kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower"}
+ACCESS_CATEGORIES |= {"kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower", "refrigerator", "washing_machine"}
 DOOR_CLEARANCE_CATEGORIES = {"wardrobe", "cabinet", "children_cabinet", "tv_stand"}
 CABINET_DOOR_CLEARANCE = .70
 CABINET_DOOR_LATERAL_MARGIN = .05
@@ -289,9 +289,9 @@ def placement_errors(item: dict, room: dict, placed: list[dict], gap: float = 0,
         return True
     if storage_window_conflicts(item, room):
         return True
-    if item["category"] in {"wall_tv", "air_conditioner"} or any(other["category"] in {"wall_tv", "air_conditioner"} for other in placed):
+    if item["category"] in WALL_APPLIANCES or any(other["category"] in WALL_APPLIANCES for other in placed):
         from .supports import wall_mount_errors
-        if item["category"] in {"wall_tv", "air_conditioner"} and wall_mount_errors(item,room):
+        if item["category"] in WALL_APPLIANCES and wall_mount_errors(item,room):
             return True
         from .wall_appliance_constraints import placement_blocked
         if placement_blocked(item, room, placed):
@@ -330,12 +330,26 @@ def accessibility(scene: dict, step: float = .18, radius: float = .15):
     is made that this proves regulatory, wheelchair or cupboard-door clearance.
     """
     room = scene["room"]
+    if any(opening.get('kind') == 'door' for opening in room.get('openings', [])):
+        from .source_door_access import source_door_accessibility
+        explicit = source_door_accessibility(scene, step=step, radius=radius)
+        missing = list(dict.fromkeys(key for door in explicit.get('doors', [])
+                                    for key in door.get('unreachableItemIds', [])))
+        if not explicit.get('satisfied') and not missing:
+            missing = [item['id'] for item in scene['items'] if item['category'] in ACCESS_CATEGORIES]
+        return {'evaluated': True,
+                'reachable': explicit['satisfied'] if explicit['evaluated'] else False,
+                'unreachableItemIds': missing, 'gridStep': explicit.get('gridStepM', step),
+                'walkingDiameter': 2 * radius,
+                'reachableCells': min((d['reachableCells'] for d in explicit.get('doors', [])), default=0),
+                'freeCells': explicit.get('freeCells', 0), 'sourceDoors': explicit,
+                'reason': '逐门检查实际门洞与家具外围的近似步行连通；未模拟柜门开启'}
     door = room.get("door")
     if not door:
         return {"evaluated": False, "reachable": None, "unreachableItemIds": [], "gridStep": step, "walkingDiameter": 2 * radius, "reason": "未设置门，无法检查入口可达性"}
     shell = room_polygon(room).buffer(-radius)
     solids = [footprint(i).buffer(radius, join_style=2) for i in scene["items"] if i["category"] != "rug" and not i.get("supportId")
-              and (i["category"] not in {"wall_tv", "air_conditioner"} or elevation(i) < 1.8)]
+              and (i["category"] not in WALL_APPLIANCES or elevation(i) < 1.8)]
     obstacle = unary_union(solids) if solids else Polygon()
     space = shell.difference(obstacle)
     minx, minz, maxx, maxz = room_polygon(room).bounds
@@ -436,7 +450,7 @@ def validate_scene(scene: dict, check_access: bool = True):
     access = accessibility(scene) if check_access and not out and not door_count else {"evaluated": False, "reachable": None, "unreachableItemIds": [], "reason": "需先处理越界或门口冲突"}
     if access.get("evaluated") and access.get("reachable") is False:
         issues.append({"type": "unreachable", "severity": "error", "itemIds": access["unreachableItemIds"], "message": "部分家具外围无法从入口沿近似步行网格到达"})
-    if not room.get("door"):
+    if not room.get("door") and not any(o.get('kind') == 'door' for o in room.get('openings', [])):
         issues.append({"type": "missing_door", "severity": "warning", "itemIds": [], "message": "未设置门，仅检查占地；无法确认入口可达性"})
     free_area = max(0., shell.area - unary_union([polygons[i["id"]] for i in items if i["category"] != "rug"]).intersection(shell).area) if items else shell.area
     return {

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from roomwise.catalog import demo_scene
 from roomwise.main import app
 from roomwise.storage import SceneStore
+from roomwise.schemas import CATEGORIES
 
 
 client = TestClient(app)
@@ -29,8 +30,10 @@ def test_public_routes_schema_and_command_work():
     assert health.status_code == 200
     assert health.json()["commandParser"] == "offline_restricted_chinese"
     categories = {item["category"] for item in client.get("/catalog").json()["items"]}
-    assert len(categories) == 31 and {"storage_box", "floor_lamp", "laptop", "wall_tv", "air_conditioner",
-                                     "kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower"} <= categories
+    assert categories == set(CATEGORIES)
+    assert {"storage_box", "floor_lamp", "laptop", "wall_tv", "air_conditioner", "refrigerator",
+            "washing_machine", "water_heater", "range_hood", "wall_cabinet",
+            "kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower"} <= categories
     scene = client.get("/demo").json()
     assert client.post("/validate", json={"scene": scene}).status_code == 200
     edited = client.post("/command", json={"scene": scene, "text": "旧书桌向右移动20厘米"})

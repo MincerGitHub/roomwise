@@ -60,6 +60,15 @@ def clearance_checks(item, items, room):
     if item["category"] == "wall_tv":
         zones = [("tv_front_clearance", _front_zone(item, item["width"], .6), elevation(item), top(item),
                   "屏幕前0.60米净空", False)]
+    elif item["category"] == "water_heater":
+        zones = [("heater_service", _front_zone(item, item["width"], .6), elevation(item), top(item),
+                  "前方0.60米检修区", False)]
+    elif item["category"] == "range_hood":
+        zones = [("hood_service", _front_zone(item, item["width"], .45), elevation(item), top(item),
+                  "前方0.45米检修区", False)]
+    elif item["category"] == "wall_cabinet":
+        zones = [("wall_cabinet_access", _front_zone(item, item["width"], .45), elevation(item), top(item),
+                  "前方0.45米开柜空间", False)]
     else:
         zones = [
             ("ac_airflow", _front_zone(item, item["width"]+.1, .6), max(0.,elevation(item)-.3), top(item),

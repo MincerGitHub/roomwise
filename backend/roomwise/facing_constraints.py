@@ -12,6 +12,24 @@ EPSILON = 1e-9
 BED_CATEGORIES = {"double_bed", "single_bed", "kids_bed"}
 
 
+def television_seat_pair(item,target):
+    seats={'sofa','armchair','chair','stool'}
+    if item and target:
+        if item.get('category')=='wall_tv' and target.get('category') in seats:return item,target
+        if target.get('category')=='wall_tv' and item.get('category') in seats:return target,item
+    return None
+
+
+def evaluate_television_opposition(tv,seat):
+    """Opposite means the seat and screen both face one another, not visibility alone."""
+    viewer=evaluate_facing_preference(seat,tv,{'itemId':seat['id'],'targetId':tv['id'],'required':True})
+    screen=evaluate_facing_preference(tv,seat,{'itemId':tv['id'],'targetId':seat['id'],'required':True})
+    return {'satisfied':viewer['satisfied'] and screen['satisfied'],
+            'viewerAngularErrorDegrees':viewer['metrics'].get('angularErrorDegrees',180.),
+            'screenAngularErrorDegrees':screen['metrics'].get('angularErrorDegrees',180.),
+            'maxOppositionAngleDegrees':MAX_FACING_ITEM_ANGLE}
+
+
 def front_sign(item: dict) -> float:
     """Convert the item's local front convention to its world-facing sign."""
     snapshot = item.get("furnitureSnapshot") or {}

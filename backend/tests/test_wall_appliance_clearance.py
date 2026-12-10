@@ -71,6 +71,21 @@ def test_ac_low_furniture_passes_but_nearby_tall_furniture_blocks_airflow_and_se
     assert any(issue['type']=='ac_airflow' and 'low' in issue['itemIds'] for issue in check['issues'])
 
 
+@pytest.mark.parametrize('category,service_kind',[('water_heater','heater_service'),('range_hood','hood_service'),('wall_cabinet','wall_cabinet_access')])
+def test_wall_utility_appliance_keeps_service_space_without_ac_airflow_rules(category,service_kind):
+    heater=item('heater',category,width=.9,depth=.46,height=.44,x=3,z=4.75,y=1.85,rotation=180)
+    washer=item('washer','washing_machine',width=.6,depth=.65,height=.85,x=3,z=4.66)
+    value=scene(heater,washer)
+    assert Scene.model_validate(value)
+    assert validate_scene(value)['valid']
+    checks=evaluate_wall_appliances(value)['checks']
+    assert {check['kind'] for check in checks} == {'wall_window_overlap',service_kind}
+    value['items'].append(item('tall','bookshelf',width=.8,depth=.3,height=2.1,x=3,z=4.14))
+    result=validate_scene(value)
+    assert result['metrics']['collisions']==0 and not result['valid']
+    assert any(issue['type']==service_kind and 'tall' in issue['itemIds'] for issue in result['issues'])
+
+
 def test_ac_top_return_and_ceiling_clearance():
     above=item('overhead','storage_box',width=.5,depth=.2,height=.1,x=3,z=4.88,y=2.53)
     assert any(not c['satisfied'] and c['kind']=='ac_return' for c in evaluate_wall_appliances(scene(ac(),above))['checks'])

@@ -1,0 +1,173 @@
+{
+  "scene": {
+    "id": "aligned-b8d56a57401f25",
+    "name": "source-aligned native inventory",
+    "version": 0,
+    "room": {
+      "width": 3.6436001155525446,
+      "depth": 2.7824000120162964,
+      "height": 2.6,
+      "source": null,
+      "polygon": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.7824000120162964
+        ],
+        [
+          3.6436001155525446,
+          2.7824000120162964
+        ],
+        [
+          3.6436001155525446,
+          0.0
+        ]
+      ],
+      "referenceImageUrl": null,
+      "referenceImageBounds": null,
+      "topology": null,
+      "door": null,
+      "windows": [
+        {
+          "id": "public-opening-0",
+          "wall": "east",
+          "offset": 0.15466000648498524,
+          "width": 1.4690800000000002,
+          "sillHeight": 0.85,
+          "height": 1.3584
+        }
+      ],
+      "wallSegments": [
+        {
+          "id": "public-wall-0",
+          "x1": 0.0,
+          "z1": 0.0,
+          "x2": 0.0,
+          "z2": 2.7824000120162964,
+          "thickness": 0.12,
+          "height": 2.6,
+          "roomIds": []
+        },
+        {
+          "id": "public-wall-1",
+          "x1": 0.0,
+          "z1": 2.7824000120162964,
+          "x2": 3.6436001155525446,
+          "z2": 2.7824000120162964,
+          "thickness": 0.12,
+          "height": 2.6,
+          "roomIds": []
+        },
+        {
+          "id": "public-wall-2",
+          "x1": 3.6436001155525446,
+          "z1": 2.7824000120162964,
+          "x2": 3.6436001155525446,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.6,
+          "roomIds": []
+        },
+        {
+          "id": "public-wall-3",
+          "x1": 3.6436001155525446,
+          "z1": 0.0,
+          "x2": 0.0,
+          "z2": 0.0,
+          "thickness": 0.12,
+          "height": 2.6,
+          "roomIds": []
+        }
+      ],
+      "openings": [
+        {
+          "id": "public-opening-0",
+          "kind": "window",
+          "wallId": "public-wall-2",
+          "offset": 1.1586600055313112,
+          "width": 1.4690800000000002,
+          "sillHeight": 0.85,
+          "height": 1.3584
+        }
+      ],
+      "spaces": [],
+      "measurements": null
+    },
+    "items": [
+      {
+        "id": "object-01",
+        "label": "double_bed-2",
+        "category": "double_bed",
+        "width": 1.64131498336792,
+        "depth": 2.418560028076172,
+        "height": 1.0021048784255981,
+        "x": 2.426470130690372,
+        "z": 1.2861588663105654,
+        "rotation": 2.2544929732877828,
+        "locked": false,
+        "keep": true,
+        "source": "brought",
+        "assetUrl": null,
+        "photoUrl": null
+      },
+      {
+        "id": "object-02",
+        "label": "nightstand-3",
+        "category": "nightstand",
+        "width": 0.5930619835853577,
+        "depth": 0.44999998807907104,
+        "height": 0.45598700642585754,
+        "x": 1.2652270258020064,
+        "z": 1.1399593689564749,
+        "rotation": 337.3155391010523,
+        "locked": false,
+        "keep": true,
+        "source": "brought",
+        "assetUrl": null,
+        "photoUrl": null
+      },
+      {
+        "id": "object-03",
+        "label": "nightstand-4",
+        "category": "nightstand",
+        "width": 0.5930619835853577,
+        "depth": 0.44999998807907104,
+        "height": 0.45598700642585754,
+        "x": 3.1759967637666344,
+        "z": 0.6364092416315534,
+        "rotation": 350.0262089102906,
+        "locked": false,
+        "keep": true,
+        "source": "brought",
+        "assetUrl": null,
+        "photoUrl": null
+      },
+      {
+        "id": "object-04",
+        "label": "wardrobe-5",
+        "category": "wardrobe",
+        "width": 2.3203299045562744,
+        "depth": 0.6601700186729431,
+        "height": 2.5175600051879883,
+        "x": 0.33423280715942383,
+        "z": 1.2077395915985107,
+        "rotation": 89.99947357177734,
+        "locked": true,
+        "keep": true,
+        "source": "brought",
+        "assetUrl": null,
+        "photoUrl": null
+      }
+    ],
+    "preferences": [],
+    "house": null,
+    "activeRoomId": null
+  },
+  "provenance": {
+    "sourceTaskSha256": "ab593f706bcc7fe4ba38ad2c8585eac6af2485f2435114e8ec2bf96fcf4216fb",
+    "use": "observed development regression; not unseen evaluation"
+  }
+}

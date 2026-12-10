@@ -4,7 +4,7 @@ import json
 import time
 import uuid
 
-from .generator import generate_layouts
+from .generator import generate_layouts,search_time_limit
 from .geometry import assert_invariants
 from .house_validation import (check_house_circulation, room_passes, room_scene,
                                sync_active_room, validate_house, validate_room)
@@ -78,7 +78,9 @@ def _failure(scene, message, **diagnostics):
             "diagnostics": {"message": message, **diagnostics}}
 
 
-def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="room", *, started=None, cache=None):
+def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="room", *, started=None, cache=None,
+                               room_generator=None, seconds=HOUSE_SEARCH_SECONDS,require_model=True,
+                               reuse_current=False,room_time_slice=None):
     if not scene.get("house"):
         if scope == "house":
             return _failure(scene, "请先导入或设置包含多个房间和门洞的全屋户型。", scope=scope)
@@ -125,14 +127,25 @@ def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="ro
                         scope=scope, circulation=baseline)
     options, statuses = {}, []
     for index, room in enumerate(rooms):
-        if time.monotonic()-started > HOUSE_SEARCH_SECONDS:
+        if time.monotonic()-started > seconds:
             return _failure(source, "全屋搜索已达到本轮时间预算，未修改任何房间；可进入单个房间继续调整。",
                             scope=scope, roomResults=statuses, searchBudgetExhausted=True)
         local = room_scene(source, room)
-        if room["items"]:
-            cache_key = json.dumps(local, sort_keys=True, ensure_ascii=False)
+        current = validate_room(local)
+        can_retain=reuse_current and mode in {'hybrid','rules'} and room_passes(current)
+        if can_retain:
+            choices=[]
+            response={'diagnostics':{'message':'保留当前已通过检查的房间，优先处理其他房间的冲突。'}}
+        elif room["items"]:
+            cache_key = ('repair_first:' if reuse_current else '')+json.dumps(local, sort_keys=True, ensure_ascii=False)
             if cache_key not in cache:
-                cache[cache_key] = generate_layouts(local, mode, min(count, 3), (seed+index*1009) % (2**31-1))
+                remaining=started+seconds-time.monotonic()-2.
+                if remaining<=.05:
+                    return _failure(source,f"全屋剩余预算不足以处理{room['name']}，未修改任何房间。",
+                        scope=scope,roomResults=statuses,failedRoomId=room['id'],searchBudgetExhausted=True)
+                allowance=min(remaining,room_time_slice) if room_time_slice is not None else remaining
+                with search_time_limit(time.monotonic()+allowance):
+                    cache[cache_key] = (room_generator or generate_layouts)(local, mode, min(count, 3), (seed+index*1009) % (2**31-1))
             response = cache[cache_key]
             choices = response["candidates"]
         else:
@@ -142,9 +155,17 @@ def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="ro
             response = {"diagnostics": {"message": "空房间保留，未自动添加家具。"}}
         # Preserve a usable input as an additional choice so full-house
         # coordination can avoid disturbing an already satisfactory room.
-        current = validate_room(local)
-        if room_passes(current) and mode != "model":
-            choices = [*choices, {"scene": local, "score": 99., "validation": current,
+        current_usable=room_passes(current)
+        if mode=='instructscene' and current_usable:
+            from .instructscene.provider import make_task
+            from .instructscene.contract import accept
+            current_usable=accept(make_task(local,seed),local)['accepted']
+        if current_usable and mode != "model":
+            current_score = 99.
+            if mode == "instructscene":
+                from .instructscene.quality import design_quality as layout_quality
+                current_score = round(100/(1+layout_quality(local)["penalty"]), 2)
+            choices = [*choices, {"scene": local, "score": current_score, "validation": current,
                                  "provenance": {"initialization": "current", "layoutNetwork": False}}]
         usable, seen = [], set()
         for candidate in choices:
@@ -156,14 +177,16 @@ def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="ro
             if room_passes(check):
                 usable.append(candidate)
         statuses.append({"roomId": room["id"], "roomName": room["name"], "candidateCount": len(usable),
-                         "message": response["diagnostics"]["message"]})
+                         "message": response["diagnostics"]["message"],
+                         'retainedCurrent':can_retain,
+                         "generation": response['diagnostics']})
         if not usable:
             return _failure(source, f"{room['name']}未找到通过检查的布局，整套方案未修改。"+response["diagnostics"]["message"],
                             scope=scope, failedRoomId=room["id"], roomResults=statuses)
         options[room["id"]] = usable
     beam = [(0., source, [])]
     for room in rooms:
-        if time.monotonic()-started > HOUSE_SEARCH_SECONDS:
+        if time.monotonic()-started > seconds:
             return _failure(source, "全屋组合搜索达到时间预算，未修改任何房间；请分房间继续调整。", scope=scope, roomResults=statuses)
         expanded = []
         for score, working, provenance in beam:
@@ -172,13 +195,17 @@ def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="ro
                 expanded.append((score+option["score"], proposed,
                                  [*provenance, {"roomId": room["id"], "mode": option.get("mode", "current"),
                                                 **option.get("provenance", {})}]))
-        expanded.sort(key=lambda value: (sum(not row["satisfied"] for row in check_house_circulation(value[1])["checks"]), -value[0]))
+        expanded.sort(key=lambda value: (sum(not row["satisfied"] for row in check_house_circulation(value[1])["checks"]),
+            not any(r.get("layoutNetwork") for r in value[2]) if mode == "instructscene" and require_model else False, -value[0]))
         # Rank by whole-house connectivity before the rooms' soft scores.
         # A bounded beam can miss a feasible combination; no result is a
         # search failure, never proof that the house has no possible layout.
         beam = expanded[:BEAM_WIDTH]
     candidates, rejected, seen = [], [], set()
     for score, proposed, provenance in beam:
+        if time.monotonic()-started>seconds:break
+        if mode == "instructscene" and require_model and not any(room.get("layoutNetwork") for room in provenance):
+            continue
         assert_house_invariants(source, proposed, scope)
         checks = validate_house(proposed)
         if not checks["valid"]:
@@ -207,6 +234,11 @@ def _generate_assigned_layouts(scene, mode="hybrid", count=3, seed=42, scope="ro
 
 
 def generate_scoped_layouts(scene, mode="hybrid", count=3, seed=42, scope="room"):
+    if mode=='constraints' and scope!='room':
+        return _failure(scene,'约束搜索实验暂只支持单房间，请先选中房间。',scope=scope)
+    if mode == "instructscene" and scope == "house":
+        from .instructscene.house import generate_house
+        return generate_house(scene, count, seed)
     if scope != "house" or not scene.get("house"):
         return _generate_assigned_layouts(scene, mode, count, seed, scope)
     from .room_assignment import allocate_scene, assignment_plans
@@ -216,33 +248,56 @@ def generate_scoped_layouts(scene, mode="hybrid", count=3, seed=42, scope="room"
         return _generate_assigned_layouts(source, mode, count, seed, scope)
     started, cache = time.monotonic(), {}
     groups, plans = assignment_plans(source)
-    attempts, last = [], None
-    for plan in plans:
-        if time.monotonic()-started > HOUSE_SEARCH_SECONDS:
-            break
-        allocated, transfers = allocate_scene(source, groups, plan["mapping"])
-        response = _generate_assigned_layouts(allocated, mode, count, seed, scope, started=started, cache=cache)
-        attempts.append({"roomTransfers": transfers, "allocationCost": plan["cost"],
-                         "candidateCount": len(response["candidates"]), "message": response["diagnostics"]["message"]})
-        last = response
-        for candidate in response["candidates"]:
-            assert_house_invariants(source, candidate["scene"], "house")
-            candidate["roomTransfers"] = transfers
-            candidate["provenance"]["roomAssignment"] = "bounded_functional_group_search"
-            if transfers:
-                candidate["summary"] += "房间调整："+"；".join(f"{row['label']}：{row['fromRoomName']}→{row['toRoomName']}" for row in transfers)+"。"
-            else:
-                candidate["summary"] += "本方案沿用原房间分配。"
-        if response["candidates"]:
-            response["diagnostics"].update(roomAssignment={"enabled": True, "attempts": attempts,
-                "pinnedGroups": [{"itemIds": sorted(group["itemIds"]), "reasons": group["pinnedReasons"]}
-                                 for group in groups if group["pinnedReasons"]]},
-                elapsedSeconds=round(time.monotonic()-started, 3))
-            return response
+    attempts, last, fallback = [], None, None
+    phases=(('first_complete',1,True,3.),('alternatives',count,False,None)) if mode in {'rules','hybrid'} else (('model',count,False,None),)
+    for phase,requested,reuse,slice_seconds in phases:
+        for plan in plans:
+            if time.monotonic()-started>HOUSE_SEARCH_SECONDS-2.:break
+            allocated, transfers = allocate_scene(source, groups, plan["mapping"])
+            response = _generate_assigned_layouts(allocated, mode, requested, seed, scope, started=started, cache=cache,
+                reuse_current=reuse,room_time_slice=slice_seconds)
+            attempts.append({"roomTransfers": transfers, "allocationCost": plan["cost"],
+                             'phase':phase,"candidateCount": len(response["candidates"]),
+                             'failedRoomId':response['diagnostics'].get('failedRoomId'),
+                             "message": response["diagnostics"]["message"]})
+            last = response
+            for candidate in response["candidates"]:
+                assert_house_invariants(source, candidate["scene"], "house")
+                candidate["roomTransfers"] = transfers
+                candidate["provenance"]["roomAssignment"] = "bounded_functional_group_search"
+                if transfers:
+                    candidate["summary"] += "房间调整："+"；".join(f"{row['label']}：{row['fromRoomName']}→{row['toRoomName']}" for row in transfers)+"。"
+                else:
+                    candidate["summary"] += "本方案沿用原房间分配。"
+            if response['candidates']:
+                # An unchanged valid house is a real fallback. Try one normal
+                # search for alternatives, but never discard this verified whole.
+                if mode!='model' and all(c['scene']['house']==source['house'] for c in response['candidates']):
+                    fallback=response
+                    break
+                response["diagnostics"].update(roomAssignment={"enabled": True, "attempts": attempts,
+                    "pinnedGroups": [{"itemIds": sorted(group["itemIds"]), "reasons": group["pinnedReasons"]}
+                                     for group in groups if group["pinnedReasons"]]},
+                    strategy='first_complete_then_alternatives',elapsedSeconds=round(time.monotonic()-started, 3))
+                return response
+        if fallback and (phase=='alternatives' or time.monotonic()-started>HOUSE_SEARCH_SECONDS-2.):break
+    if fallback:
+        fallback['diagnostics'].update(roomAssignment={'enabled':True,'attempts':attempts},
+            strategy='verified_current_house_retained',elapsedSeconds=round(time.monotonic()-started,3),
+            message='当前整套布局已通过检查；本轮未找到更好的替代方案，保留已验证的整套结果。')
+        return fallback
     if last is None:
         last = _failure(source, "本轮全屋分房搜索达到预算，未修改任何家具；可调整或解除所属房间锁定后重试。", scope="house")
     pinned = [{"itemIds": sorted(group["itemIds"]), "reasons": group["pinnedReasons"]}
               for group in groups if group["pinnedReasons"]]
     last["diagnostics"].update(roomAssignment={"enabled": True, "attempts": attempts, "pinnedGroups": pinned},
                                 elapsedSeconds=round(time.monotonic()-started, 3))
+    failed=last['diagnostics'].get('failedRoomId')
+    if failed:
+        name=next((r['name'] for r in rooms if r['id']==failed),failed)
+        last['diagnostics']['failedRoomName']=name
+        if not last['diagnostics']['message'].startswith(name):
+            last['diagnostics']['message']=f"全屋生成卡在{name}："+last['diagnostics']['message']
+    if time.monotonic()-started>HOUSE_SEARCH_SECONDS-2.:
+        last['diagnostics']['searchBudgetExhausted']=True
     return last

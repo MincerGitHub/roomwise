@@ -4,10 +4,15 @@ from copy import deepcopy
 
 
 CATALOG = [
+    {"category": "refrigerator", "label": "冰箱", "width": .6, "depth": .6, "height": 1.75},
+    {"category": "washing_machine", "label": "洗衣机", "width": .6, "depth": .65, "height": .85},
+    {"category": "water_heater", "label": "壁挂热水器", "width": .9, "depth": .46, "height": .44},
+    {"category": "range_hood", "label": "抽油烟机", "width": .9, "depth": .54, "height": .8},
     {"category": "kitchen_counter", "label": "厨房地柜", "width": .9, "depth": .6, "height": .88},
-    {"category": "kitchen_sink", "label": "厨房水槽", "width": .9, "depth": .6, "height": .88},
+    {"category": "kitchen_sink", "label": "厨房水槽", "width": .9, "depth": .6, "height": 1.16},
+    {"category": "wall_cabinet", "label": "厨房吊柜", "width": .78, "depth": .34, "height": .8},
     {"category": "stove", "label": "灶台", "width": .75, "depth": .6, "height": .88},
-    {"category": "bathroom_sink", "label": "洗手台", "width": .6, "depth": .5, "height": .85},
+    {"category": "bathroom_sink", "label": "洗手台", "width": .6, "depth": .5, "height": 1.05},
     {"category": "toilet", "label": "马桶", "width": .42, "depth": .7, "height": .76},
     {"category": "shower", "label": "淋浴区", "width": .8, "depth": .8, "height": 2.05},
     {"category": "double_bed", "label": "双人床", "width": 1.8, "depth": 2.0, "height": .55},

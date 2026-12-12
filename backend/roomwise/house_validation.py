@@ -89,7 +89,11 @@ def check_house_circulation(scene):
         checks.append({"id": key, "satisfied": bool(satisfied), "message": message,
                        "roomIds": list(room_ids), "itemIds": list(item_ids)})
 
-    structure = room_polygon(house["structure"])
+    structure_data = house["structure"]
+    structure = room_polygon(structure_data)
+    # The parsed plan may have no single outer polygon. In that case derive
+    # its perimeter from the union of the room shells instead of the bounding box.
+    exterior_boundary = structure.boundary if structure_data.get("polygon") else unary_union(list(shells.values())).boundary
     for index, room in enumerate(rooms):
         rid, shell = room["id"], shells[room["id"]]
         check("boundary:"+rid, structure.buffer(.01).covers(shell), f"{room['name']}轮廓应位于全屋范围内。", [rid])
@@ -116,16 +120,24 @@ def check_house_circulation(scene):
             continue
         portal["rooms"] = [rid for rid, shell in shells.items()
                            if portal["line"].difference(shell.boundary.buffer(max(.04, portal.get("thickness", 0)/2+.06))).length < .08]
+        # Raster geometry can place an exterior door slightly inside the room
+        # contour. Associate an otherwise-unmatched perimeter door with its nearest room.
+        portal["exterior_tolerance"] = max(.12, min(.45, portal["line"].length*.7))
+        portal["near_exterior"] = portal["line"].distance(exterior_boundary) <= portal["exterior_tolerance"]
+        if not portal["rooms"] and portal["near_exterior"]:
+            nearest = min(shells, key=lambda rid: shells[rid].boundary.distance(portal["line"]))
+            if shells[nearest].boundary.distance(portal["line"]) <= portal["exterior_tolerance"]:
+                portal["rooms"] = [nearest]
         portals.append(portal)
 
     labels = {room["id"]: room["name"] for room in rooms}
     for index, portal in enumerate(portals):
         portal["label"] = "门 "+str(index+1)+"（"+"、".join(labels[rid] for rid in portal["rooms"])+"）"
 
-    exterior = [portal for portal in portals if len(portal["rooms"]) == 1
-                and portal["line"].difference(structure.boundary.buffer(.04)).length < .08]
+    exterior = [portal for portal in portals if len(portal["rooms"]) == 1 and portal["near_exterior"]]
     requested_entry = house.get("entryOpeningId")
-    entry = next((portal for portal in exterior if portal["id"] == requested_entry), None) if requested_entry else next(iter(exterior), None)
+    entry = (next((portal for portal in exterior if portal["id"] == requested_entry), None)
+             if requested_entry else next(iter(exterior), None))
     check("entry", entry is not None, "需要一扇连接室外的入户门，才能检查全屋通路。")
     graph = {}
     root = ("outside", -1)
@@ -150,8 +162,14 @@ def check_house_circulation(scene):
                     probe = max(.08, portal.get("thickness", 0)/2+.10)
                     inward = 1 if shells[rid].covers(Point(q.x+nx*probe, q.y+nz*probe)) else -1
                     depth = max(.24, portal.get("thickness", 0)/2+WALK_RADIUS+.08)
-                    point = Point(q.x+nx*depth*inward, q.y+nz*depth*inward)
-                    match = next(((rid, i) for i, part in enumerate(components[rid]) if part.covers(point)), None)
+                    # Door endpoints from raster extraction may sit slightly inside a room.
+                    # If the preferred side is blocked by the walk-radius erosion, try the other side.
+                    match = None
+                    for direction in (inward, -inward):
+                        point = Point(q.x+nx*depth*direction, q.y+nz*depth*direction)
+                        match = next(((rid, i) for i, part in enumerate(components[rid]) if part.covers(point)), None)
+                        if match is not None:
+                            break
                     if match is not None:
                         sample_nodes.append(match)
                 if len(sample_nodes) == len(members):
@@ -168,23 +186,25 @@ def check_house_circulation(scene):
             if node not in reached:
                 reached.add(node)
                 pending.append(node)
-    for portal in portals:
-        check("door-reachable:"+portal["id"], bool(links[portal["id"]] & reached),
-              "从入户门应能走到"+portal["label"]+"。", portal["rooms"])
-    for room in rooms:
-        rid = room["id"]
-        reachable = [part for index, part in enumerate(components[rid]) if (rid, index) in reached]
-        check("room:"+rid, bool(reachable), f"从入户门应能进入{room['name']}。", [rid])
-        for item in items_by_room[rid]:
-            if item["category"] in ACCESS_CATEGORIES:
-                shape = footprint(item)
-                target = shape.buffer(.55).difference(shape.buffer(.12))
-                check("item:"+item["id"], any(part.intersection(target).area > .002 for part in reachable),
-                      f"从入户门应能走到{room['name']}的{item['label']}附近。", [rid], [item["id"]])
+    if entry is not None:
+        for portal in portals:
+            check("door-reachable:"+portal["id"], bool(links[portal["id"]] & reached),
+                  "从入户门应能走到"+portal["label"]+"。", portal["rooms"])
+        for room in rooms:
+            rid = room["id"]
+            reachable = [part for index, part in enumerate(components[rid]) if (rid, index) in reached]
+            check("room:"+rid, bool(reachable), f"从入户门应能进入{room['name']}。", [rid])
+            for item in items_by_room[rid]:
+                if item["category"] in ACCESS_CATEGORIES:
+                    shape = footprint(item)
+                    target = shape.buffer(.55).difference(shape.buffer(.12))
+                    check("item:"+item["id"], any(part.intersection(target).area > .002 for part in reachable),
+                          f"从入户门应能走到{room['name']}的{item['label']}附近。", [rid], [item["id"]])
     return {"satisfied": all(row["satisfied"] for row in checks), "checks": checks,
             "entryOpeningId": entry["id"] if entry else None, "doorCount": len(portals),
             "roomCount": len(rooms), "walkingDiameterMeters": WALK_RADIUS*2,
-            "note": "按房间轮廓、全部门洞和家具占地检查近似步行连通性；默认采用第一扇外门，可指定入户门。"}
+            "note": ("按房间轮廓、全部门洞和家具占地检查近似步行连通性；已选择入户门。" if entry else
+                     "未识别到入户门，暂不判断各门和房间是否可从室外到达；请校对户型图或指定入户门。")}
 
 
 def validate_house(scene):

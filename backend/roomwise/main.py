@@ -244,9 +244,19 @@ async def analyze_floorplan(file: UploadFile = File(...)):
     destination = directory / f"{uuid.uuid4().hex}{suffix}"
     await _save_upload(file, destination, 20 * 1024 * 1024)
     try:
-        from .floorplan import floorplan, make_house
-        parsed = await run_in_threadpool(floorplan, destination)
+        from .floorplan import make_house
+        from .floorplan_raster2seq_gpt import floorplan_raster2seq_gpt
+        parsed = await run_in_threadpool(floorplan_raster2seq_gpt, destination)
         house = make_house(parsed)
+        from .house_validation import check_house_circulation
+        requested_entry = (parsed.get("processing") or {}).get("entryOpeningId")
+        if requested_entry:
+            house["entryOpeningId"] = requested_entry
+        circulation = check_house_circulation({"house": house})
+        if not circulation["entryOpeningId"] and house.get("entryOpeningId"):
+            house.pop("entryOpeningId", None)
+            circulation = check_house_circulation({"house": house})
+        house["entryOpeningId"] = circulation["entryOpeningId"]
         if not house["rooms"]:
             raise ValueError("没有找到闭合房间轮廓")
         primary_id = house["structure"].get("topology", {}).get("primaryRoomId")
@@ -257,7 +267,7 @@ async def analyze_floorplan(file: UploadFile = File(...)):
         destination.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"户型图解析失败：{str(exc)[:120]}") from exc
     return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(),
-            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "floorplannet-lite"),
+            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "raster2seq-raster2graph512+gpt"),
             "processing": parsed.get("processing")}
 
 

@@ -42,6 +42,30 @@ def test_all_doors_and_rooms_are_connected_and_missing_internal_door_is_rejected
     assert any(c["id"] == "room:bedroom" and not c["satisfied"] for c in bad["checks"])
 
 
+
+def test_exterior_door_slightly_inside_room_outline_is_selected_as_entry():
+    scene = house_scene()
+    wall = next(wall for wall in scene["house"]["structure"]["wallSegments"] if wall["id"] == "west-part-0")
+    wall["x1"] = wall["x2"] = .2
+    result = check_house_circulation(scene)
+    assert result["entryOpeningId"] == "entry"
+    assert result["satisfied"], result["checks"]
+
+
+def test_missing_entry_suppresses_dependent_reachability_failures():
+    scene = house_scene()
+    scene["house"]["structure"]["openings"] = []
+    for room in scene["house"]["rooms"]:
+        room["room"]["openings"] = []
+        room["room"]["door"] = None
+    result = check_house_circulation(scene)
+    assert result["entryOpeningId"] is None
+    check_ids = [check["id"] for check in result["checks"]]
+    assert "entry" in check_ids
+    assert not any(key.startswith(("door-reachable:", "room:", "item:")) for key in check_ids)
+    assert "暂不判断" in result["note"]
+
+
 def test_locked_furniture_blocking_a_door_causes_atomic_whole_house_failure(monkeypatch):
     monkeypatch.setattr("roomwise.generator.learning_status", lambda: {"available": False})
     scene = house_scene()

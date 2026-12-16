@@ -18,7 +18,7 @@ from .command_service import interpret_command
 from .intent_planner import language_status
 from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
-from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, ValidateRequest, FurnitureRoomRequest, Scene
+from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, FloorplanAssistantRequest, ValidateRequest, FurnitureRoomRequest, Scene
 from .storage import SceneStore, VersionConflict, runtime_directory
 from .furniture_api import router as furniture_router, close_service as close_furniture_service
 
@@ -269,6 +269,21 @@ async def analyze_floorplan(file: UploadFile = File(...)):
     return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(),
             "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "raster2seq-raster2graph512+gpt"),
             "processing": parsed.get("processing")}
+
+
+
+
+@app.post("/floorplan/assistant")
+async def floorplan_assistant(request: FloorplanAssistantRequest):
+    from .floorplan_assistant import plan_floorplan_edit
+    from .furniture_vision import VisionError
+    try:
+        selected_vertex = request.selectedVertex.model_dump() if request.selectedVertex else None
+        return await run_in_threadpool(plan_floorplan_edit, request.room.model_dump(), request.text, request.selectedId, request.selectedRoomId, selected_vertex)
+    except VisionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="GPT 返回的户型修改计划无效") from exc
 
 
 @app.post("/floorplan/rooms")

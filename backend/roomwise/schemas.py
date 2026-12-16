@@ -164,6 +164,20 @@ class FloorplanUpdate(DataModel):
     original: Room
 
 
+class FloorplanVertexSelection(DataModel):
+    target: Literal["space", "room"]
+    spaceId: str | None = None
+    index: int = Field(ge=0)
+
+
+class FloorplanAssistantRequest(DataModel):
+    room: Room
+    text: str = Field(min_length=1, max_length=1000)
+    selectedId: str | None = None
+    selectedRoomId: str | None = None
+    selectedVertex: FloorplanVertexSelection | None = None
+
+
 class FurnitureParameters(DataModel):
     primaryColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     secondaryColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")

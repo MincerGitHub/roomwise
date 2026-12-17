@@ -162,7 +162,7 @@
 #root .app-shell .viewport .selected-label { top: 16px; right: 16px; max-width: calc(100% - 312px); overflow-wrap: anywhere; }
 #root .app-shell .viewport .canvas-validation { right: 16px; bottom: 16px; max-width: calc(100% - 32px); }
 #root .app-shell .viewport .canvas-guide { bottom: 16px; left: 16px; }
-#root .app-shell .scene-canvas .room-inside-toggle { right: 16px; bottom: 76px; }
+#root .app-shell .scene-canvas .room-inside-toggle { right: 16px; bottom: 16px; }
 
 #root .app-shell .workspace > .room-summary {
   grid-area: summary;
@@ -284,7 +284,7 @@
   #root .app-shell .viewport .scene-actions { top: 8px; right: 8px; left: 8px; justify-content: space-between; }
   #root .app-shell .viewport .selected-label { top: 56px; left: 8px; right: auto; max-width: calc(100% - 16px); }
   #root .app-shell .viewport .canvas-validation { right: 8px; bottom: 8px; max-width: calc(100% - 16px); }
-  #root .app-shell .scene-canvas .room-inside-toggle { right: 8px; bottom: 68px; }
+  #root .app-shell .scene-canvas .room-inside-toggle { right: 8px; bottom: 8px; }
   #root .app-shell .room-summary .room-summary-card.room-summary-card { align-items: start; gap: 4px; min-height: 0; padding: 4px 8px; }
   #root .app-shell .room-summary .room-summary-card > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   #root .app-shell .room-summary .room-summary-card > svg { display: none; }

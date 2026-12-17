@@ -63,7 +63,7 @@ test('candidate sidebar edits stay isolated until Apply',async({page})=>{
  await setup(page);
  const panel=page.locator('.sidebar-content');
  await page.getByRole('button',{name:'生成布局',exact:true}).click();
- await page.getByRole('button',{name:'预览方案 1',exact:true}).click();
+ await expect(page.locator('.preview-options button').first()).toHaveAttribute('aria-pressed','true');
  await clickAt(page,2.8,2.4);
  await panel.getByLabel('家具宽',{exact:true}).fill('2.1');
  await expect(page.getByRole('button',{name:'应用此方案'})).toBeEnabled();
@@ -75,6 +75,7 @@ test('candidate sidebar edits stay isolated until Apply',async({page})=>{
  await page.getByRole('button',{name:'家具',exact:true}).click();
  await page.locator('.item-card').first().click();
  await expect(panel.getByLabel('家具宽',{exact:true})).toHaveValue('1.8');
+ await page.getByRole('button',{name:'展开方案',exact:true}).click();
  await page.getByRole('button',{name:'预览方案 1',exact:true}).click();
  await page.getByRole('button',{name:'家具',exact:true}).click();
  await page.locator('.item-card').first().click();

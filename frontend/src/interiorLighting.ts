@@ -37,7 +37,6 @@ export class InteriorLighting{
   const studio=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(renderer);
   this.environment=pmrem.fromScene(studio,.05);studio.dispose();pmrem.dispose();
   world.environment=this.environment.texture;world.environmentIntensity=.35;
-  world.background=new THREE.Color(0xf0eee8);
   this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.00012;
   this.sun.shadow.normalBias=.018;this.sun.shadow.radius=3;
   this.fill.position.set(7,6,-4);
@@ -63,6 +62,7 @@ export class InteriorLighting{
    this.camera=camera;this.renderPass.camera=camera;this.ao.camera=camera;
    this.ao.gtaoMaterial.defines.PERSPECTIVE_CAMERA=camera instanceof THREE.PerspectiveCamera?1:0;this.ao.gtaoMaterial.needsUpdate=true;
   }
+  // Leave the canvas transparent so tone mapping only affects the model.
   this.ao.enabled=!top;this.composer.render();
  }
  dispose(){

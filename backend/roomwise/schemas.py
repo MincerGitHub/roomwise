@@ -70,7 +70,7 @@ class FloorOpening(DataModel):
 class FloorSpace(DataModel):
     id: str
     name: str
-    type: str | None = Field(default=None, max_length=40)
+    type: str | None = Field(default=None, max_length=40, exclude_if=lambda value: value is None)
     polygon: list[list[float]]
 
 
@@ -112,6 +112,14 @@ class ReferenceImageBounds(DataModel):
 
 
 class Room(DataModel):
+    floorTexture: Literal["oak", "parquet", "limestone", "marble", "terrazzo"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    wallTexture: Literal["plaster", "slats", "limestone", "marble", "subway"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    floorColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", exclude_if=lambda value: value is None)
+    wallColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", exclude_if=lambda value: value is None)
     width: float = Field(default=5.2, gt=0.5, le=100)
     depth: float = Field(default=4.2, gt=0.5, le=100)
     height: float = Field(default=2.7, gt=0.5, le=20)

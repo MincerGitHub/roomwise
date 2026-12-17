@@ -1,5 +1,4 @@
 
-.floorplan-edit-button { position: fixed; right: 20px; bottom: 20px; z-index: 30; }
 #root .app-shell .floorplan-toolbar button[aria-pressed="true"] { background: #d6ebe0 !important; border-color: #56836b !important; }
 .floorplan-workspace { --floorplan-input-height:28px; --floorplan-assistant-green: linear-gradient(145deg, #356a48, #194e32); position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #f6f8f5; color: #29372f; font-size: 12px; }
 .floorplan-header, .floorplan-toolbar, .floorplan-footer { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: #fff; border-bottom: 1px solid #dbe3dd; }

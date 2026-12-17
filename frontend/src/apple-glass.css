@@ -361,10 +361,13 @@ body {
 #root .app-shell .editor-workspace .preview-banner h2 { color: #858c98 !important; }
 #root .app-shell .preview-header-actions .btn { min-height: 32px; font-size: 12px !important; }
 #root .app-shell .editor-workspace .preview-viewport {
-  background: radial-gradient(ellipse at 50% 45%, rgb(253 255 247 / 50%), rgb(227 239 217 / 28%)) !important;
+  background: radial-gradient(ellipse at 50% 35%, #fffefa 0%, #f6f9f2 52%, #e8efe4 100%) !important;
   border: 0 !important;
 }
 #root .app-shell .scene-canvas { background: transparent !important; }
+#root .app-shell .scene-canvas:has(.room-inside-toggle:enabled[aria-pressed=false]) > canvas {
+  filter: drop-shadow(0 12px 13px rgb(52 67 43 / 14%));
+}
 #root .app-shell .viewport .view-switch,
 #root .app-shell .viewport :is(.canvas-validation,.selected-label),
 #root .app-shell :is(.room-inside-toggle,.bed-head-marker,.surface-snap-hint) {

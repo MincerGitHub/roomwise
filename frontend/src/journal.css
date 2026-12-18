@@ -1,0 +1,19 @@
+.rj{--rose:#e56b6f;--plum:#4a2545;--gold:#d4a373;background:#fde2e4;color:var(--plum);font:16px/1.7 "Segoe UI","Trebuchet MS","Microsoft YaHei",sans-serif;padding:0 0 12px}
+.rj *{box-sizing:border-box;letter-spacing:0}.rj a,.rj button{color:inherit;font:inherit}.rj a{text-decoration:none}.rj button{cursor:pointer}
+.rj h1,.rj h2,.rj h3,.rj-nav>a{font:600 32px/1.1 Cormorant,Georgia,"Songti SC",serif;margin:0}
+.rj-nav,.rj-index{padding-inline:max(5%,calc((100% - 1180px)/2))}
+.rj-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fcfff1;min-height:62px;border-bottom:1px solid var(--gold)}
+.rj-nav a,.rj-hero button,.rj-link{display:inline-flex;gap:7px;align-items:center}.rj-nav nav{display:flex;gap:24px}
+.rj-hero{padding:35px max(5%,calc((100% - 1180px)/2));background:radial-gradient(ellipse at 20% 65%,#fff6bb7a,transparent 55%),linear-gradient(90deg,#f1f9de 4%,#f4f9dff5 26%,#ffffe54a 66%,transparent 83%),url('/cyber/room.png') center 49%/cover}
+.rj-hero>div{max-width:460px}.rj-hero h1{margin:7px 0}.rj-hero h2{font-size:32px}.rj-hero p{margin:12px 0}.rj-hero button{background:#fff9db;border:1px solid var(--gold);padding:6px 14px;border-radius:6px}
+.rj small{font:600 12px/1.4 "Segoe UI",sans-serif}.rj-index{padding-block:22px 24px;background:#ecf2db}.rj-index h2 span{font:16px/1.7 "Segoe UI",sans-serif;margin-left:7px}
+.rj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+.rj-grid article{position:relative;isolation:isolate;overflow:hidden;background:white;border:2px solid var(--rose);border-radius:18px;box-shadow:0 4px 10px #4a254510;transition:transform 200ms ease-out}
+.rj-grid article:is(:hover,:focus-within){transform:translateY(-4px)}
+.rj-grid article header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 10px 0;background-color:#fffbee;background-image:radial-gradient(circle,#d4a37380 1px,transparent 1px);background-size:7px 7px}
+.rj-grid article header span{background:#f7ced0;padding:1px 18px 1px 14px;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%);font-weight:600}
+.rj-body{padding:14px 20px 18px}.rj-body h3 button{padding:0;border:0;background:none;font:inherit;text-align:left}.rj-body strong{display:block;margin-top:5px}.rj-body p{margin:7px 0 12px}.rj-link{background:none;border:0;border-bottom:1px solid var(--gold);padding:0}.rj-motif{position:absolute;bottom:7px;right:7px;display:flex;align-items:end;color:var(--rose);opacity:.1;pointer-events:none}.rj-motif svg:first-child{width:16px}
+.rj dialog{position:fixed;inset:0;margin:auto;width:min(620px,92vw);max-height:85dvh;overflow:auto;padding:28px;border:2px solid var(--rose);border-radius:18px;background:#fffef4;color:var(--plum);font:inherit}.rj dialog::backdrop{background:#35203188}.rj dialog h2{padding:6px 30px 15px 0}.rj dialog img{width:100%;height:180px;object-fit:contain;background:#eff2e0}.rj dialog p{margin:12px 0}.rj-close{position:absolute;right:9px;top:9px;padding:5px;background:none;border:0}
+.rj :is(a,button):focus-visible{outline:2px solid #843654;outline-offset:3px}
+@media(max-width:760px){.rj-grid{grid-template-columns:1fr}.rj-nav{flex-wrap:wrap;padding-block:8px;gap:4px 12px}.rj-nav nav{gap:12px}.rj-hero{padding-block:22px;background-position:58% center}.rj-hero>div{background:linear-gradient(90deg,#f2f7dcde,#fff9dc80);padding:8px}.rj-index{padding-block:16px}.rj-grid{gap:12px}}
+@media(prefers-reduced-motion:reduce){.rj-grid article:is(:hover,:focus-within){transition:none;transform:none}}

@@ -1,0 +1,40 @@
+.app-shell {
+  --cream:#fff8e1; --sky:#87ceeb; --meadow:#7cb342; --sunset:#ff8a65;
+  --ink:#344331; --accent:#46653a; --rule:#d5d8b8; --green:var(--accent);
+  font-family:ui-rounded,"Trebuchet MS","Microsoft YaHei",sans-serif;
+  background:#f6f6e6;color:var(--ink);
+}
+.app-shell .workspace,.app-shell .main-panel {background:#f4f4e1}
+.app-shell .app-header {background:#4a663e;border-block:3px double #bed19c;box-shadow:0 3px 8px #41492326}
+.app-shell .app-header .brand {position:relative;padding:7px 22px 7px 12px;color:#364629;background:#f6e8a9;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%)}
+.app-shell .brand small {color:#55653e}.app-shell .brand-mark {background:#607e47;border-color:#78945c}
+.app-shell .tabs.tool-rail {background:#e1ebc8;border-color:#c2d1a8}
+.app-shell .tabs.tool-rail button {color:#415331;border-radius:8px}
+.app-shell .tabs.tool-rail button:is(.active,:hover) {background:#4a693e;color:#fff8e1}
+.app-shell .sidebar,.app-shell .modal {background-color:#fffbeb;color:var(--ink)}
+.app-shell .canvas-header {
+  position:relative;isolation:isolate;overflow:hidden;min-height:162px;display:flex;align-items:center;
+  background:#d5e6b3 url('/meadow/field-notes.webp') center 65% / cover no-repeat;
+}
+.canvas-header::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fff8e1e8,#fff8e1ad 26%,transparent 62%)}
+.canvas-header::after {content:"";position:absolute;width:45%;height:60px;right:2%;top:0;pointer-events:none;z-index:-1;background:url('/meadow/clouds.webp') center/contain no-repeat}
+@supports(animation-timeline:scroll()) {
+  @media(prefers-reduced-motion:no-preference) {
+    .canvas-header::after {animation:meadow-cloud linear both;animation-timeline:scroll(root);animation-range:0 550px}
+  }
+}
+@keyframes meadow-cloud {to{transform:translate(-48px,20px)}}
+.app-shell .canvas-header .eyebrow {color:#435439;font-family:"Segoe Print","KaiTi",cursive;font-size:13px}
+.app-shell :is(.canvas-header h2,.sidebar-intro h1,.section-heading h2) {font-family:inherit;color:#31452d}
+.app-shell .room-summary {background:#e9edcf;color:#38492f;gap:12px}
+.app-shell .room-summary-card {background:#fff8e1 url('/meadow/paper.png') repeat;border:1px solid #d3cda8;border-radius:16px;box-shadow:0 3px 8px #515d3420;backdrop-filter:none}
+.app-shell .room-summary-card svg {color:#58763d}.app-shell .room-summary-card:nth-child(2) svg {color:#397894}.app-shell .room-summary-card:nth-child(3) svg {color:#a24c35}
+.app-shell .items-list .item-card {border-radius:16px;padding-inline:7px}
+.app-shell .items-list .item-card.selected {background:#e8efce;box-shadow:inset 3px 0 var(--meadow)}
+.app-shell .main-panel>.generation-bar {background:#e4ebc8!important}
+.app-shell .main-panel>:is(.conversation,.identified-requirements) {background:#fffbed url('/meadow/paper.png')}
+.app-shell .view-switch button.active,.app-shell .btn.primary {background:#486739;color:#fffbed}
+.app-shell .btn,.app-shell .view-switch button {border-radius:7px}
+.app-shell .app-header .quiet {background:#3e5838}
+.app-shell :is(button,a,input,select,summary):focus-visible {outline:2px solid #8e4b28;outline-offset:2px}
+@media(max-width:780px){.app-shell .canvas-header{min-height:118px;background-position:65% 62%}.app-shell .room-summary{gap:5px}.app-shell .room-summary-card{padding:6px 12px}}

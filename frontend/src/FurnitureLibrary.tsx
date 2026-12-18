@@ -5,7 +5,7 @@ import {completeFurnitureProperties} from './furnitureProperties';
 import FurniturePreview from './FurniturePreview';
 import WorkspaceModal from './WorkspaceModal';
 
-type Props={catalog:CatalogItem[];onClose:()=>void;onAdd:(asset:FurnitureAsset)=>void;initialDraftId?:string|null};
+type Props={catalog:CatalogItem[];onClose:()=>void;onAdd:(asset:FurnitureAsset)=>void;initialDraftId?:string|null;initialFiles?:Partial<Record<string,File>>};
 const publishConfirmations={category:true,label:true,dimensions:true,direction:true,structure:true};
 const parameterNames:Record<keyof FurnitureParameters,string>={primaryColor:'主色',secondaryColor:'辅助色',material:'外观材质',hasBack:'靠背',hasArms:'扶手',hasLegs:'支腿',drawerCount:'抽屉数量',doorCount:'柜门数量',shelfCount:'层板数量',seatCount:'座位数',seatHeightRatio:'座面高度 / 总高'};
 const materialNames={unknown:'未知',wood:'木质外观',fabric:'织物外观',leather:'皮革外观',metal:'金属外观',plastic:'塑料外观',glass:'玻璃外观',mixed:'混合'};
@@ -43,9 +43,9 @@ function AngleSlot({view,label,file,onSelect,onRemove}:{view:string;label:string
  </div>
 }
 
-export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId}:Props){
+export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId,initialFiles}:Props){
  const [assets,setAssets]=useState<FurnitureAsset[]>([]),[drafts,setDrafts]=useState<FurnitureDraft[]>([]),[draft,setDraft]=useState<FurnitureDraft|null>(null),[properties,setProperties]=useState<FurnitureProperties|null>(null);
- const [slotFiles,setSlotFiles]=useState<Partial<Record<string,File>>>({}),[uploadMode,setUploadMode]=useState<'single'|'multi'>('single'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[jobId,setJobId]=useState<string|null>(null),[job,setJob]=useState<FurnitureJob|null>(null);
+ const [slotFiles,setSlotFiles]=useState<Partial<Record<string,File>>>(initialFiles||{}),[uploadMode,setUploadMode]=useState<'single'|'multi'>(Object.keys(initialFiles||{}).length>1?'multi':'single'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[jobId,setJobId]=useState<string|null>(null),[job,setJob]=useState<FurnitureJob|null>(null);
  const [modelLoaded,setModelLoaded]=useState(false);
  const [reconstructionJobId,setReconstructionJobId]=useState<string|null>(null),[reconstructionJob,setReconstructionJob]=useState<FurnitureJob|null>(null);
  const [status,setStatus]=useState<{enabled:boolean;message:string;reconstruction:{enabled:boolean;message:string}}|null>(null),[dirty,setDirty]=useState(false),[styleText,setStyleText]=useState('');
@@ -188,6 +188,7 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId}:
  function closeLibrary(){if(busy)return;if(dirty&&!window.confirm('有未保存的修改，确认关闭？原草稿仍保留。'))return;onClose();}
  return <WorkspaceModal title="自有家具库 · 从图片添加" eyebrow="OWNED FURNITURE" className="furniture-library" closeLabel="关闭自有家具库" closeDisabled={busy} onClose={closeLibrary}>
   {status&&!status.reconstruction.enabled&&<div className="furniture-service offline" role="status"><span className="furniture-service-dot"/><div><span>{status.reconstruction.message}</span></div></div>}
+  {(Object.values(slotFiles).some(file=>file?.name.includes('ai-completed-'))||(draft as (FurnitureDraft & {aiCompleted?:boolean})|null)?.aiCompleted)&&<p role="status">AI推测补全：输入包含生成式补齐的结构，不代表实物准确还原；尺寸请实测确认。</p>}
   <fieldset disabled={busy||!!jobId||!!reconstructionJobId} className="furniture-upload"><legend>1. 上传图片</legend><div className="furniture-upload-tabs" role="tablist"><button type="button" role="tab" aria-selected={uploadMode==='single'} className={uploadMode==='single'?'active':''} onClick={()=>setUploadMode('single')}>单视角</button><button type="button" role="tab" aria-selected={uploadMode==='multi'} className={uploadMode==='multi'?'active':''} onClick={()=>setUploadMode('multi')}>多视角</button></div><p className="furniture-upload-note">{uploadMode==='single'?'上传1张主图。':'上传主图和任意角度图。每个视角一张。'} 单张≤10MB。</p>
    <div className={`furniture-angle-panel ${uploadMode}`}>{(uploadMode==='single'?angleSlots.slice(0,1):angleSlots).map(([view,label])=><AngleSlot key={view} view={view} label={label} file={slotFiles[view]} onSelect={file=>selectFile(view,file)} onRemove={()=>setSlotFiles(previous=>{const next={...previous};delete next[view];return next})}/>)}</div>
    <button className="btn primary" disabled={!slotFiles.front||!status?.reconstruction?.enabled} onClick={submit}>上传并建模</button>
@@ -210,7 +211,7 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId}:
      <div className="field-grid">{(['width','depth','height'] as const).map(key=><label className="field" key={key}>{{width:'宽',depth:'深',height:'高'}[key]} / m<input aria-label={`家具${{width:'宽',depth:'深',height:'高'}[key]}（米）`} type="number" step="0.01" min={key==='height'?.011:.031} max={key==='height'?10:20} value={properties[key]??''} onChange={event=>update({[key]:event.target.value===''?null:Number(event.target.value)})}/></label>)}</div>
     <label className="field">规范正面 / 床头方向<select value={properties.frontDirection||''} onChange={event=>update({frontDirection:(event.target.value||null) as FurnitureProperties['frontDirection']})}><option value="">无法判断，请核对</option><option value="positive_z">其他家具：使用面 +z</option><option value="negative_z">床：床头 -z</option></select></label>
     <label className="field">风格标签（逗号分隔）<input value={styleText} onChange={event=>{setStyleText(event.target.value);update({styleTags:event.target.value.split(/[,，]/).map(value=>value.trim()).filter(Boolean)})}}/></label>
-   </div><div><FurniturePreview item={preview} onModelLoaded={setModelLoaded}/></div></div>
+   </div><div>{draft.modelUrl?<FurniturePreview item={preview} onModelLoaded={setModelLoaded}/>:<div className="furniture-preview" role="status" style={{display:'grid',placeContent:'center',padding:24,textAlign:'center'}}><strong>{reconstructionJobId?'混元正在生成真实模型…':'尚无生成模型'}</strong><p>{reconstructionJobId?'完成后会自动显示带纹理的三维模型，请勿重复提交。':'请查看生成状态；失败后可点击“重新生成”。'}</p></div>}</div></div>
    <details><summary>功能尺寸与使用空间（可选）</summary><p className="hint">填写后作为布局约束，单位为米；留空表示未知或使用默认建议。带显示器的书桌请填写实际台面高度。</p>
     <div className="field-grid">{([['surfaceHeight','台面高度'],['seatHeight','座面高度'],['frontUseDepth','正面使用深度'],['rearUseDepth','椅后撤深度'],['bedsideAccess','床侧使用宽度']] as const).map(([key,label])=><label className="field" key={key}>{label} / m<input aria-label={label} type="number" min="0.01" max={key.endsWith('Height')?10:5} step="0.01" value={properties.functionalProfile?.[key]??''} onChange={event=>update({functionalProfile:{...properties.functionalProfile,[key]:event.target.value===''?null:Number(event.target.value)}})}/></label>)}</div>
     <label className="field">功能参数来源说明<input value={properties.functionalProfile?.note||''} maxLength={500} onChange={event=>update({functionalProfile:{...properties.functionalProfile,note:event.target.value}})}/></label>

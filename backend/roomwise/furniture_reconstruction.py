@@ -66,9 +66,11 @@ def reconstruction_status():
     enabled = hunyuan_ready and cos_ready
     missing = []
     if not hunyuan_ready: missing.append("ROOMWISE_TOKENHUB_API_KEY")
-    if not cos_ready:
-        missing.extend(["ROOMWISE_COS_SECRET_ID", "ROOMWISE_COS_SECRET_KEY"])
-        if not cos_sdk_ready: missing.append("cos-python-sdk-v5")
+    if not secret_id: missing.append("ROOMWISE_COS_SECRET_ID")
+    if not secret_key: missing.append("ROOMWISE_COS_SECRET_KEY")
+    if not bucket: missing.append("ROOMWISE_COS_BUCKET")
+    if not region: missing.append("ROOMWISE_COS_REGION")
+    if not cos_sdk_ready: missing.append("cos-python-sdk-v5")
     return {
         "enabled": enabled,
         "provider": "tencent-tokenhub",
@@ -140,12 +142,13 @@ def _response_body(response):
         body = response.json()
     except (ValueError, json.JSONDecodeError) as exc:
         raise ReconstructionError("TokenHub返回无效") from exc
-    if response.status_code >= 400:
+    # TokenHub can return business errors with HTTP 200.
+    if response.status_code >= 400 or (isinstance(body, dict) and (body.get("error") or body.get("Error"))):
         detail = None
         if isinstance(body, dict):
             error = body.get("error") or body.get("Error")
             if isinstance(error, dict):
-                detail = error.get("message") or error.get("Message") or error.get("code") or error.get("Code")
+                detail = " · ".join(str(value) for value in [error.get("code") or error.get("Code"), error.get("message") or error.get("Message")] if value)
             detail = detail or body.get("message") or body.get("Message") or body.get("detail") or body.get("Msg") or body.get("Desc")
         raise ReconstructionError(f"TokenHub 接口请求失败：{detail or response.status_code}")
     if not isinstance(body, dict):

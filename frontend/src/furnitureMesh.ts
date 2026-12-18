@@ -97,6 +97,11 @@ export function disposeFurniture(group:THREE.Object3D){
 export function displayFurnitureVertexColors(group:THREE.Object3D){
  group.traverse(object=>{
   if(!(object instanceof THREE.Mesh)||!object.geometry.hasAttribute('color'))return;
+  // Generated GLBs can contain white vertex colors alongside textured PBR materials.
+  // Keep their original materials and texture maps; only legacy vertex-only meshes
+  // need the display conversion below.
+  const originalMaterials=Array.isArray(object.material)?object.material:[object.material];
+  if(originalMaterials.some(material=>'map' in material&&!!material.map))return;
   const attribute=object.geometry.getAttribute('color');
   const converted=new Float32Array(attribute.count*attribute.itemSize);
   const color=new THREE.Color();

@@ -1,0 +1,85 @@
+.organic-studio {
+  --paper:#F5F0EB; --sand:#E8DED1; --clay:#D4BFA5; --brown:#2D2A24;
+  --terra:#C86A4A; --olive:#7A8B5E; --divider:rgb(212 191 165 / 60%);
+  --elevation:0 4px 20px -4px rgba(45,42,36,.10);
+  color:var(--brown);background:var(--paper);font:400 15px/1.625 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+/* Normalize legacy presentation without affecting dimensions, visibility or hit targets. */
+.organic-studio .app-shell {--ink:var(--brown);--accent:var(--terra);--rule:var(--divider);--green:var(--olive);--line:var(--divider);--paper:#F5F0EB;--soft:var(--sand)}
+.organic-studio .app-shell :where(*):not(svg,svg *,canvas,img),.organic-studio .app-shell {
+  color:var(--brown)!important;border-color:var(--divider)!important;background-color:transparent!important;
+  background-image:none!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;letter-spacing:0!important;accent-color:var(--olive)
+}
+.organic-studio .app-shell :is(button,input,textarea,select,summary,article,fieldset,.modal,.view-switch,.canvas-tools,.selected-label,.tag,.item-symbol,.count,.note-card,.furniture-import-entry,.toggle,.canvas-guide,.brand-mark,.owned-furniture-card,.viewport){border-radius:8px!important}
+.organic-studio .app-shell :is(.tag,.count,.toggle,.view-switch button,.canvas-tools button){border-radius:6px!important}
+.organic-studio .app-shell:is(.app-shell),.organic-studio .app-shell :is(.app-header,.sidebar,.tool-rail,.workspace,.main-panel,.modal,.toast,.furniture-context-menu,.view-switch,.canvas-tools,.canvas-guide,.selected-label,.sidebar-footer,.canvas-room-meta,.furniture-library .modal-heading){background-color:var(--paper)!important}
+.organic-studio .app-shell :is(.sidebar-intro h1,h2,h3,h4,.brand){font-family:Georgia,"Songti SC","SimSun",serif!important;font-weight:500!important}
+.organic-studio .app-shell :is(.room-summary-card,.item-card,.candidate-card,.owned-furniture-card,.furniture-import-entry,.note-card,.saved-row){background-color:var(--sand)!important;border:1px solid var(--divider)!important;border-radius:8px!important;padding:20px}
+.organic-studio .app-shell :is(.candidate-strip,.owned-furniture-grid){display:grid;grid-template-columns:minmax(0,1fr);gap:24px;border:0}
+.organic-studio .app-shell :is(.conversation,.generation-bar,.identified-requirements){max-width:1024px;margin-inline:auto;padding:64px 20px!important;border-block:1px solid var(--divider)!important;border-radius:8px!important}
+.organic-studio .app-shell .conversation>:is(.messages,.command-box,.prompt-examples){max-width:768px;margin-inline:auto}
+.organic-studio .app-shell .room-summary{max-width:1024px;margin-inline:auto;padding:24px 20px;gap:24px}
+.organic-studio .app-shell .room-summary-card{padding:20px}
+.organic-studio .app-shell :is(.generation-actions select,.field input,.field select,textarea,.command-box,.furniture-preview){border:1px solid var(--divider)!important;border-radius:8px!important;background-color:var(--paper)!important}
+.organic-studio .app-shell .field-label{display:block;color:var(--brown)!important;margin-bottom:4px}
+.organic-studio .app-shell :is(.tag,.count,.note-card,.brand-mark,.view-switch){background-color:var(--sand)!important}
+.organic-studio .app-shell :is(.tag,.room-summary-card svg,.eyebrow,.canvas-header .eyebrow,.sidebar-intro .eyebrow){color:var(--olive)!important}
+.organic-studio .app-shell :is(a,.text-btn){color:var(--terra)!important}
+.organic-studio .app-shell :is(.btn.primary,.command-box button){background-color:var(--terra)!important;color:var(--brown)!important}
+.organic-studio .app-shell :is(button.active,button[aria-pressed=true],.item-card.selected,.candidate-card.active,.toggle.on){border-color:var(--olive)!important;background-color:var(--clay)!important}
+.organic-studio .app-shell button:not(:disabled):not(.context-menu-dismiss):hover{background-color:var(--clay)!important}
+.organic-studio .app-shell :is(.status-dot,.tool-rail .active::before){background-color:var(--olive)!important}
+.organic-studio .app-shell .status-dot{width:8px;height:8px;border-radius:50%!important}
+.organic-studio .app-shell .brand-mark{color:var(--terra)!important}
+.organic-studio .app-shell :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+.organic-studio .app-shell .modal-backdrop{background-color:rgba(45,42,36,.12)!important}
+.organic-studio .app-shell .modal{box-shadow:0 8px 28px rgba(45,42,36,.12)!important}
+@media(min-width:768px){
+  .organic-studio .app-shell :is(.candidate-strip,.owned-furniture-grid){grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .organic-studio .app-shell :is(.candidate-card,.owned-furniture-card,.room-summary-card){padding:24px}
+  .organic-studio .app-shell :is(.conversation,.generation-bar,.identified-requirements){padding-block:96px!important}
+}
+@media(min-width:1024px){.organic-studio .app-shell :is(.room-summary-card,.candidate-card,.owned-furniture-card){box-shadow:var(--elevation)!important}}
+@media(max-width:767px){.organic-studio .app-shell .room-summary{grid-template-columns:minmax(0,1fr);gap:24px}.organic-studio .app-shell .room-summary-card{padding:20px}}
+
+/* The inspector shares one set of controls between the drafting desk and mobile. */
+.organic-studio .workspace .tabs.tool-rail {
+  position:static;width:auto;height:auto;min-height:0;max-height:none;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 0;
+  border:0;border-bottom:1px solid var(--divider);
+}
+.organic-studio .workspace .tabs.tool-rail button {
+  display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;
+  width:100%;min-width:0;height:42px;min-height:42px;padding:6px;font-size:12px;
+}
+.organic-studio .workspace .tabs.tool-rail button.active::before {display:none}
+.organic-studio .workspace .sidebar {min-width:0;border-right:0}
+@media(min-width:781px){
+  .organic-studio .app-shell .workspace {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(256px,300px);
+    grid-template-rows:auto 1fr;align-items:start;column-gap:24px;
+    width:100%;max-width:1392px;margin-inline:auto;padding:16px 24px 48px;
+  }
+  .organic-studio .workspace .tabs.tool-rail {grid-column:1/-1;grid-row:1;display:flex;justify-content:flex-start;margin-bottom:16px}
+  .organic-studio .workspace .tabs.tool-rail button {flex:0 0 auto;width:auto;padding-inline:18px}
+  .organic-studio .workspace .main-panel {grid-column:1;grid-row:2;min-width:0;width:100%;display:flex;flex-direction:column;padding:0}
+  .organic-studio .workspace .main-panel>* {width:100%;min-width:0}
+  .organic-studio .main-panel .canvas-header {order:-4;padding:14px 0 20px}
+  .organic-studio .main-panel .preview-banner {order:-3;width:auto}
+  .organic-studio .main-panel .viewport {order:-2;height:clamp(400px,57vh,690px);flex:none}
+  .organic-studio .main-panel .room-summary {order:-1;padding:20px 0;gap:12px}
+  .organic-studio .workspace .sidebar {grid-column:2;grid-row:2;position:sticky;top:72px;
+    width:100%;height:calc(100dvh - 88px);max-height:900px;border-left:1px solid var(--divider)}
+}
+@media(max-width:780px){
+  .organic-studio .app-shell .workspace {display:flex;flex-direction:column;align-items:stretch}
+  .organic-studio .workspace .main-panel {display:contents}
+  .organic-studio .workspace .canvas-header {order:0}
+  .organic-studio .workspace .preview-banner {order:1}
+  .organic-studio .workspace .viewport {order:2;height:clamp(300px,48svh,460px)}
+  .organic-studio .workspace .tabs.tool-rail {order:3;margin:6px 12px 0}
+  .organic-studio .workspace .sidebar {order:4;position:static;width:100%;height:auto;max-height:65svh}
+  .organic-studio .workspace .main-panel>.room-summary {order:5;width:100%}
+  .organic-studio .workspace .main-panel>:not(.canvas-header,.viewport,.preview-banner,.room-summary){order:6}
+}

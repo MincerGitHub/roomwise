@@ -57,7 +57,7 @@ def test_api_upload_poll_and_jpeg_frame_with_real_detector(tmp_path):
             assert job["detector"]["available"]
             assert job["detector"]["trainedByTeam"] is False
         for candidate in job["candidates"]:
-            assert candidate["category"] in {"chair", "sofa", "double_bed", "table"}
+            assert candidate["category"] in video.CATEGORIES.values()
             assert candidate["requiresConfirmation"]
             assert candidate["dimensions"] is None
             assert candidate["roomPosition"] is None
@@ -98,3 +98,19 @@ def test_api_undecodable_media_ends_in_failed_job():
         assert job["candidates"] == []
         assert job["frames"] == []
         assert job["error"]
+
+
+def test_cached_segment_endpoint_preserves_target_and_rejects_missing(monkeypatch):
+    calls = []
+    def cached(job_id, frame_id, object_id):
+        calls.append((job_id, frame_id, object_id))
+        if object_id == "missing":
+            raise ValueError("候选目标已失效")
+        return {"objects": [{"id": object_id, "label": "椅子"}], "cached": True}
+    monkeypatch.setattr(video, "segment_frame", cached)
+    with TestClient(app) as client:
+        response = client.get("/api/video/jobs/example/frames/frame-0/segment?objectId=7")
+        assert response.status_code == 200
+        assert response.json()["objects"][0]["id"] == "7"
+        assert calls == [("example", "frame-0", "7")]
+        assert client.get("/api/video/jobs/example/frames/frame-0/segment?objectId=missing").status_code == 404

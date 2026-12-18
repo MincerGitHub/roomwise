@@ -31,7 +31,10 @@ export class FurnitureObjects{
  private pose(entry:Entry){
   const {item,root,content,size}=entry;
   root.position.set(item.x,item.y??0,item.z);root.rotation.y=THREE.MathUtils.degToRad(item.rotation);
-  if(item.assetUrl)content.scale.set(item.width/size.x,item.height/size.y,item.depth/size.z);
+  if(item.assetUrl){
+   if(item.preserveModelAspect===true)content.scale.setScalar(Math.min(item.width/size.x,item.height/size.y,item.depth/size.z));
+   else content.scale.set(item.width/size.x,item.height/size.y,item.depth/size.z);
+  }
  }
 
  private remove(id:string){

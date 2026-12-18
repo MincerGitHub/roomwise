@@ -64,8 +64,10 @@ test('whole-house example opens the supplied furniture without saving over user 
  await expect(page.getByRole('button',{name:'生成全屋布局',exact:true})).toBeVisible({timeout:20000});
  await expect(page.locator('.canvas-header')).toContainText('全屋示例');
  await expect(page.getByLabel('全屋入户门')).toBeVisible();
- const state=await exported(page);expect(state.house.rooms.map((r:{name:string})=>r.name)).toEqual(['客餐厅','卧室','卫生间']);const items=state.house.rooms.flatMap((r:{items:any[]})=>r.items);expect(items.length).toBe(13);expect(items.filter((item:any)=>item.assetUrl).length).toBe(7);expect(items.filter((item:any)=>item.locked).length).toBe(6);
+ const state=await exported(page);expect(state.house.rooms.map((r:{name:string})=>r.name)).toEqual(['客餐厅','卧室','卫生间']);const items=state.house.rooms.flatMap((r:{items:any[]})=>r.items);expect(items.length).toBe(20);expect(items.filter((item:any)=>item.assetUrl).length).toBe(12);expect(items.filter((item:any)=>item.locked).length).toBe(13);
+ expect(items.filter((item:any)=>item.category==='wall_cabinet')).toHaveLength(2);
+ for(const category of ['refrigerator','washing_machine','water_heater','toilet','wall_tv','range_hood'])expect(items.filter((item:any)=>item.category===category)).toHaveLength(1);
  for(const item of items.filter((item:any)=>item.assetUrl)){const model=await page.request.get(item.assetUrl);expect(model.ok()).toBe(true);expect((await model.body()).subarray(0,4).toString()).toBe('glTF');}
- await expect.poll(async()=>JSON.parse(await page.locator('.scene-canvas').getAttribute('data-models')||'[]').filter((model:any)=>model.status==='loaded').length,{timeout:60000}).toBe(7);
+ await expect.poll(async()=>JSON.parse(await page.locator('.scene-canvas').getAttribute('data-models')||'[]').filter((model:any)=>model.status==='loaded').length,{timeout:60000}).toBe(12);
  expect((await(await page.request.get('/api/scenes')).json()).scenes).toEqual(savedBefore.scenes);
 });

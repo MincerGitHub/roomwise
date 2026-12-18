@@ -1,1 +1,0 @@
-"""FloorPlanNet inference and vectorization."""

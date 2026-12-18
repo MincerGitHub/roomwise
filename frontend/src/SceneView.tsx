@@ -9,12 +9,15 @@ import {baseY,reconcileSupports,surfacePlacement,type Placement} from './surface
 import {isWallMounted} from './wallPlacement';
 import {beginWallDrag,moveWallDrag,type WallDrag} from './wallDrag';
 import {windowHeights} from './windowGeometry';
-import {alignRoomWalls,floorEdgeFills} from './roomGeometry';
+import {alignRoomWalls} from './roomGeometry';
 import {extendFloorToWalls,wallFootprint} from './floorGeometry';
+import type {FinishChanges} from './surfaceColors';
+import {InteriorMaterials,interiorRooms,containsPoint,floorUV,wallUV,wallBreaks} from './interiorMaterials';
+import {InteriorLighting} from './interiorLighting';
 
-type Props={scene:Scene;selectedId:string|null;validation:Validation|null;top:boolean;inside:boolean;cutaway?:boolean;editable?:boolean;onSelect:(id:string|null)=>void;onContextMenu:(id:string,x:number,y:number)=>void;onMove:(id:string,placement:Placement)=>void;onToggleInside:()=>void;onEditRoom:()=>void};
+type Props={finishPreview?:FinishChanges;computing?:boolean;scene:Scene;selectedId:string|null;validation:Validation|null;top:boolean;inside:boolean;cutaway?:boolean;editable?:boolean;onSelect:(id:string|null)=>void;onContextMenu:(id:string,x:number,y:number)=>void;onMove:(id:string,placement:Placement)=>void;onToggleInside:()=>void;onEditRoom:()=>void};
 const SELECTION_GREEN=0x5b8c4d;
-function dispose(g:THREE.Object3D){g.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.LineSegments||o instanceof THREE.Line){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}})}
+function dispose(g:THREE.Object3D){g.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.LineSegments||o instanceof THREE.Line){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(!m.userData.sharedInterior)m.dispose()})}})}
 
 function isFrontWall(wall:{x1:number;z1:number;x2:number;z2:number;thickness?:number},polygon:number[][],width:number,depth:number){
  const x=(wall.x1+wall.x2)/2,z=(wall.z1+wall.z2)/2;
@@ -32,26 +35,27 @@ function isFrontWall(wall:{x1:number;z1:number;x2:number;z2:number;thickness?:nu
 }
 
 export default function SceneView(props:Props){
- const host=useRef<HTMLDivElement>(null),headMarker=useRef<HTMLDivElement>(null);const latest=useRef(props);latest.current=props;
+ const host=useRef<HTMLDivElement>(null);const latest=useRef(props);latest.current=props;
  const {inside}=props,insideRef=useRef(inside);insideRef.current=inside;
  const [snapLabel,setSnapLabel]=useState('');
  const [models,setModels]=useState<ModelState[]>([]);
- const runtime=useRef<{world:THREE.Scene;roomGroup:THREE.Group;itemsGroup:THREE.Group;renderer:THREE.WebGLRenderer;camera:THREE.PerspectiveCamera;ortho:THREE.OrthographicCamera;orbit:OrbitControls;groups:Map<string,THREE.Group>;furniture:FurnitureObjects;highlight:THREE.Group;fit:()=>void}|null>(null);
+ const runtime=useRef<{world:THREE.Scene;roomGroup:THREE.Group;itemsGroup:THREE.Group;renderer:THREE.WebGLRenderer;camera:THREE.PerspectiveCamera;ortho:THREE.OrthographicCamera;orbit:OrbitControls;groups:Map<string,THREE.Group>;furniture:FurnitureObjects;highlight:THREE.Group;fit:()=>void;materials:InteriorMaterials;lighting:InteriorLighting;invalidate:()=>void}|null>(null);
  useEffect(()=>{
   const div=host.current!;const world=new THREE.Scene();
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;div.append(renderer.domElement);
   const camera=new THREE.PerspectiveCamera(38,1,.05,150);const ortho=new THREE.OrthographicCamera(-5,5,5,-5,.05,100);ortho.up.set(0,0,-1);
   const orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*.47;orbit.minDistance=3;orbit.maxDistance=24;orbit.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};
-  world.add(new THREE.HemisphereLight(0xffffff,0xd4d6ce,1.3));const sun=new THREE.DirectionalLight(0xfff5e8,2.1);sun.position.set(1,9,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.bias=-.0002;world.add(sun);
-  const ambient=new THREE.DirectionalLight(0xd8e4de,.6);ambient.position.set(-5,3,-5);world.add(ambient);
+  let needsRender=true;const invalidate=()=>{needsRender=true;};
+  const materials=new InteriorMaterials(renderer,()=>{div.dataset.materials='ready';invalidate();},()=>{div.dataset.materials='error';});
+  const lighting=new InteriorLighting(renderer,world,camera);div.dataset.lighting='environment-soft-shadow-gtao';
   const roomGroup=new THREE.Group(),itemsGroup=new THREE.Group(),highlight=new THREE.Group();world.add(roomGroup,itemsGroup,highlight);
-  const furniture=new FurnitureObjects(itemsGroup,setModels),groups=furniture.groups;
+  const furniture=new FurnitureObjects(itemsGroup,states=>{setModels(states);invalidate();}),groups=furniture.groups;
   function recordCamera(){const active=latest.current.top?ortho:camera;active.updateMatrixWorld();div.dataset.camera=JSON.stringify({projection:active.projectionMatrix.toArray(),view:active.matrixWorldInverse.toArray()})}
-  orbit.addEventListener('change',recordCamera);
-  function resize(){const w=div.clientWidth,h=div.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.zoom=1;camera.updateProjectionMatrix();const s=Math.max(latest.current.scene.room.width,latest.current.scene.room.depth)*.72/Math.min(1,w/h);ortho.left=-s*w/h;ortho.right=s*w/h;ortho.top=s;ortho.bottom=-s;ortho.updateProjectionMatrix();recordCamera()}
+  orbit.addEventListener('change',recordCamera);orbit.addEventListener('change',invalidate);
+  function resize(){const w=div.clientWidth,h=div.clientHeight;renderer.setSize(w,h);lighting.resize(w,h);invalidate();camera.aspect=w/h;camera.zoom=1;camera.updateProjectionMatrix();const s=Math.max(latest.current.scene.room.width,latest.current.scene.room.depth)*.72/Math.min(1,w/h);ortho.left=-s*w/h;ortho.right=s*w/h;ortho.top=s;ortho.bottom=-s;ortho.updateProjectionMatrix();recordCamera()}
   let yaw=Math.PI,pitch=0;const keys=new Set<string>();
   function validPosition(x:number,z:number){const room=latest.current.scene.room,poly=room.polygon?.length?room.polygon:[[0,0],[room.width,0],[room.width,room.depth],[0,room.depth]];let insidePoly=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,zi]=poly[i],[xj,zj]=poly[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)insidePoly=!insidePoly;const dx=xj-xi,dz=zj-zi,t=THREE.MathUtils.clamp(((x-xi)*dx+(z-zi)*dz)/(dx*dx+dz*dz),0,1);if(Math.hypot(x-(xi+t*dx),z-(zi+t*dz))<.2)return false}if(!insidePoly)return false;for(const item of latest.current.scene.items){const a=-THREE.MathUtils.degToRad(item.rotation),dx=x-item.x,dz=z-item.z,lx=Math.cos(a)*dx-Math.sin(a)*dz,lz=Math.sin(a)*dx+Math.cos(a)*dz;if(Math.abs(lx)<item.width/2+.2&&Math.abs(lz)<item.depth/2+.2)return false}return true}
-  function fit(){const r=latest.current.scene.room;if(insideRef.current){let best:{x:number;z:number;score:number}|null=null;for(let iz=1;iz<10;iz++)for(let ix=1;ix<10;ix++){const x=r.width*ix/10,z=r.depth*iz/10;if(!validPosition(x,z))continue;const score=Math.min(x,r.width-x,z,r.depth-z);if(!best||score>best.score)best={x,z,score}}const x=best?.x??r.width/2,z=best?.z??r.depth/2;camera.position.set(x,Math.min(1.6,r.height-.15),z);yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');orbit.enabled=false}else{resize();orbit.enabled=true;
+  function fit(){const r=latest.current.scene.room;lighting.fit(r);invalidate();if(insideRef.current){let best:{x:number;z:number;score:number}|null=null;for(let iz=1;iz<10;iz++)for(let ix=1;ix<10;ix++){const x=r.width*ix/10,z=r.depth*iz/10;if(!validPosition(x,z))continue;const score=Math.min(x,r.width-x,z,r.depth-z);if(!best||score>best.score)best={x,z,score}}const x=best?.x??r.width/2,z=best?.z??r.depth/2;camera.position.set(x,Math.min(1.6,r.height-.15),z);yaw=Math.PI;pitch=0;camera.rotation.set(pitch,yaw,0,'YXZ');orbit.enabled=false}else{resize();orbit.enabled=true;
    const centre=new THREE.Vector3(r.width/2,r.height/2,r.depth/2);
    const direction=new THREE.Vector3(r.width,Math.max(r.width,r.depth),-r.depth).normalize();
    camera.position.copy(centre).add(direction);camera.lookAt(centre);
@@ -61,12 +65,12 @@ export default function SceneView(props:Props){
     const point=new THREE.Vector3(x,y,z).sub(centre).applyQuaternion(inverse);
     distance=Math.max(distance,point.z+Math.abs(point.x)/tanH,point.z+Math.abs(point.y)/tanV);
    }
-   orbit.target.copy(centre);camera.position.copy(centre).addScaledVector(direction,distance*1.08);
+   orbit.target.copy(centre);camera.position.copy(centre).addScaledVector(direction,distance*(camera.aspect<1.1?1.17:1.11));
 }ortho.position.set(r.width/2,20,r.depth/2);ortho.lookAt(r.width/2,0,r.depth/2);resize()}
-  runtime.current={world,roomGroup,itemsGroup,renderer,camera,ortho,orbit,groups,furniture,highlight,fit};fit();const ro=new ResizeObserver(()=>fit());ro.observe(div);
+  runtime.current={world,roomGroup,itemsGroup,renderer,camera,ortho,orbit,groups,furniture,highlight,fit,materials,lighting,invalidate};fit();const ro=new ResizeObserver(()=>fit());ro.observe(div);
   let drag:{id:string;pointerId:number;offset:THREE.Vector3;origin:THREE.Vector3;moved:boolean;supportId:string|null;wall:WallDrag|null}|null=null;
   const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-  function cast(e:MouseEvent){const b=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,latest.current.top?ortho:camera)}
+  function cast(e:MouseEvent){const b=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);itemsGroup.updateMatrixWorld(true);roomGroup.updateMatrixWorld(true);const active=latest.current.top?ortho:camera;active.updateMatrixWorld();ray.setFromCamera(pointer,active)}
   let looking=false,lastX=0,lastY=0;
   let press:{x:number;y:number;id:string|null;room:boolean}|null=null;
   function down(e:PointerEvent){
@@ -130,18 +134,19 @@ export default function SceneView(props:Props){
   const blur=()=>keys.clear();window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',cancel);
   renderer.domElement.addEventListener('contextmenu',contextMenu);
-  let raf=0,previous=performance.now();const animate=()=>{raf=requestAnimationFrame(animate);const now=performance.now(),dt=Math.min((now-previous)/1000,.05);previous=now;orbit.enabled=!insideRef.current&&!latest.current.top&&!drag;if(insideRef.current){const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),length=Math.hypot(forward,side)||1,speed=2*dt;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)/length*speed,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)/length*speed;const p=camera.position;if(validPosition(p.x+dx,p.z))p.x+=dx;if(validPosition(p.x,p.z+dz))p.z+=dz}else orbit.update();for(const outline of highlight.children){const group=groups.get(outline.userData.itemId);if(group){outline.position.set(group.position.x,group.position.y+(outline.userData.height??0)/2,group.position.z);outline.rotation.y=group.rotation.y}}const activeCamera=latest.current.top?ortho:camera;renderer.render(world,activeCamera);if(insideRef.current&&(looking||keys.size))recordCamera();const bed=latest.current.scene.items.find(item=>item.id===latest.current.selectedId&&['double_bed','single_bed','kids_bed'].includes(item.category));const marker=headMarker.current;if(marker&&bed){const g=groups.get(bed.id),angle=THREE.MathUtils.degToRad(bed.rotation);const head=new THREE.Vector3((g?.position.x??bed.x)-Math.sin(angle)*bed.depth/2,bed.height+.22,(g?.position.z??bed.z)-Math.cos(angle)*bed.depth/2).project(activeCamera);marker.style.left=`${(head.x+1)*div.clientWidth/2}px`;marker.style.top=`${(1-head.y)*div.clientHeight/2}px`;marker.style.visibility=Math.abs(head.x)<1&&Math.abs(head.y)<1&&head.z>=-1&&head.z<=1?'visible':'hidden'}};animate();
+  let raf=0,previous=performance.now();const animate=()=>{raf=requestAnimationFrame(animate);const now=performance.now();if(latest.current.computing&&now-previous<100&&!looking&&!keys.size&&!drag)return;const dt=Math.min((now-previous)/1000,.05);previous=now;orbit.enabled=!insideRef.current&&!latest.current.top&&!drag;if(insideRef.current){const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),length=Math.hypot(forward,side)||1,speed=2*dt;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)/length*speed,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)/length*speed;const p=camera.position;if(validPosition(p.x+dx,p.z))p.x+=dx;if(validPosition(p.x,p.z+dz))p.z+=dz}else orbit.update();for(const outline of highlight.children){const group=groups.get(outline.userData.itemId);if(group){outline.position.set(group.position.x,group.position.y+(outline.userData.height??0)/2,group.position.z);outline.rotation.y=group.rotation.y}}const activeCamera=latest.current.top?ortho:camera;if(needsRender||looking||keys.size||drag){lighting.render(activeCamera,latest.current.top);needsRender=false;div.dataset.rendered=String(Number(div.dataset.rendered||0)+1);}if(insideRef.current&&(looking||keys.size))recordCamera();};animate();
   const reset=()=>fit();div.addEventListener('roomwise-fit',reset);
-  return()=>{cancelAnimationFrame(raf);ro.disconnect();orbit.dispose();furniture.dispose();dispose(world);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer.domElement.removeEventListener('contextmenu',contextMenu);div.removeEventListener('roomwise-fit',reset);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);runtime.current=null};
+  return()=>{cancelAnimationFrame(raf);ro.disconnect();orbit.dispose();furniture.dispose();lighting.dispose();dispose(world);materials.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer.domElement.removeEventListener('contextmenu',contextMenu);div.removeEventListener('roomwise-fit',reset);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);runtime.current=null};
  },[]);
  useEffect(()=>{
-  const rt=runtime.current;if(!rt)return;dispose(rt.roomGroup);rt.roomGroup.clear();const r=props.scene.room;const poly=r.polygon?.length?r.polygon:[[0,0],[r.width,0],[r.width,r.depth],[0,r.depth]];
+  const rt=runtime.current;if(!rt)return;dispose(rt.roomGroup);rt.roomGroup.clear();rt.invalidate();const r=props.scene.room;const poly=r.polygon?.length?r.polygon:[[0,0],[r.width,0],[r.width,r.depth],[0,r.depth]];
   const wholeHouse=props.cutaway===false&&!!props.scene.house;
-  const hasPolygon=Boolean(r.polygon?.length);const topologyRoom=Boolean(r.topology);
+  const materials=rt.materials;
+  const finishes=materials.roomFinishes(interiorRooms(props.scene,wholeHouse));
+  const topologyRoom=Boolean(r.topology);
   const segments=topologyRoom?r.wallSegments||[]:r.wallSegments?.length?r.wallSegments:poly.map((a,i)=>{const b=poly[(i+1)%poly.length];return {id:`boundary-${i}`,x1:a[0],z1:a[1],x2:b[0],z2:b[1],thickness:.08,height:r.height}});
-  // Whole-house walls use global centerlines. Single-room previews use the
-  // nearby wall fragments prepared by roomPreviewGeometry and preserve the
-  // wall-floor / wall-wall gap filling logic.
+  // Whole-house walls already use global centerlines. A bounding rectangle is
+  // not their room boundary and must not push the exterior walls outwards.
   const alignedWalls=alignRoomWalls(wholeHouse?[]:poly,segments,r.openings||[]);
   const floorPolygons=wholeHouse?props.scene.house!.rooms.map(room=>{
    const points=room.room.polygon?.length?room.room.polygon:[[0,0],[room.room.width,0],[room.room.width,room.room.depth],[0,room.room.depth]];
@@ -149,13 +154,46 @@ export default function SceneView(props:Props){
   }):[poly];
   if(wholeHouse)floorPolygons.push(...alignedWalls.map(({wall,startExtension,endExtension})=>wallFootprint(wall,startExtension,endExtension)));
   const shapes=floorPolygons.filter(points=>points.length>=3).map(points=>new THREE.Shape(points.map(point=>new THREE.Vector2(point[0],-point[1]))));
-  const floor=new THREE.Mesh(new THREE.ShapeGeometry(shapes),new THREE.MeshStandardMaterial({color:0xe4d8c6,roughness:.93,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=.003;rt.roomGroup.add(floor);
-  if(wholeHouse){const base=new THREE.Mesh(new THREE.ExtrudeGeometry(shapes,{depth:.1,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0xc9bdab,roughness:.9,side:THREE.DoubleSide}));base.rotation.x=-Math.PI/2;base.position.y=-.1;base.receiveShadow=true;rt.roomGroup.add(base);}
-  const floorBase=new THREE.Group();box(floorBase,r.width+.04,.12,r.depth+.04,r.width/2,-.07,r.depth/2,0xc9bdab);if(!hasPolygon&&!wholeHouse)rt.roomGroup.add(floorBase);
-  if(!hasPolygon&&!wholeHouse){const verts:number[]=[];for(let z=.23;z<r.depth;z+=.23){verts.push(0,.008,z,r.width,.008,z);for(let x=(Math.round(z/.23)%2)*.6+.7;x<r.width;x+=1.2)verts.push(x,.008,z-.23,x,.008,z)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));rt.roomGroup.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xcfc0aa,transparent:true,opacity:.6}))) }
-  if(hasPolygon&&!wholeHouse)for(const fill of floorEdgeFills(poly,alignedWalls.map(item=>item.wall))){const along=fill.end-fill.start,across=Math.abs(fill.outer-fill.inner),floorFill=new THREE.Mesh(new THREE.PlaneGeometry(fill.horizontal?along:across,fill.horizontal?across:along),new THREE.MeshStandardMaterial({color:0xe4d8c6,roughness:.93,side:THREE.DoubleSide}));floorFill.rotation.x=-Math.PI/2;floorFill.position.set(fill.horizontal?(fill.start+fill.end)/2:(fill.inner+fill.outer)/2,.002,fill.horizontal?(fill.inner+fill.outer)/2:(fill.start+fill.end)/2);floorFill.receiveShadow=true;rt.roomGroup.add(floorFill)}
+  for(let index=0;index<floorPolygons.length;index++){
+   const points=floorPolygons[index];if(points.length<3)continue;
+   const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)));
+   const floor=new THREE.Mesh(floorUV(new THREE.ShapeGeometry(shape)),finishes[index]?.floor??materials.edge);
+   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=.003;rt.roomGroup.add(floor);
+  }
+  const kitchen=props.scene.items.filter(item=>['kitchen_counter','kitchen_sink','stove','refrigerator'].includes(item.category));
+  if(kitchen.length>=2){
+   const bounds=kitchen.map(item=>{const angle=item.rotation*Math.PI/180,dx=(Math.abs(Math.cos(angle))*item.width+Math.abs(Math.sin(angle))*item.depth)/2,dz=(Math.abs(Math.sin(angle))*item.width+Math.abs(Math.cos(angle))*item.depth)/2;return [item.x-dx,item.z-dz,item.x+dx,item.z+dz];});
+   const minx=Math.min(...bounds.map(b=>b[0])),minz=Math.min(...bounds.map(b=>b[1]))-.55,maxx=Math.max(...bounds.map(b=>b[2])),maxz=Math.max(...bounds.map(b=>b[3]));
+   const owner=finishes.find(finish=>[[minx,minz],[maxx,minz],[maxx,maxz],[minx,maxz]].every(([x,z])=>containsPoint(finish.polygon,x,z)));
+   if(owner){
+    const tile=new THREE.Shape([new THREE.Vector2(minx,-minz),new THREE.Vector2(maxx,-minz),new THREE.Vector2(maxx,-maxz),new THREE.Vector2(minx,-maxz)]);
+    const patch=new THREE.Mesh(floorUV(new THREE.ShapeGeometry(tile)),owner.kitchen);patch.rotation.x=-Math.PI/2;patch.position.y=.006;patch.receiveShadow=true;rt.roomGroup.add(patch);
+   }
+  }
+  if(wholeHouse){const base=new THREE.Mesh(new THREE.ExtrudeGeometry(shapes,{depth:.1,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:0xc9bdab,roughness:.9}));base.rotation.x=-Math.PI/2;base.position.y=-.1;base.receiveShadow=true;rt.roomGroup.add(base);}
+  if(!r.polygon?.length&&!wholeHouse){const floorBase=new THREE.Group();box(floorBase,r.width+.04,.12,r.depth+.04,r.width/2,-.07,r.depth/2,0xc9bdab);rt.roomGroup.add(floorBase);}
   const walls=new THREE.Group();const wh=props.top?.03:r.height;
-  for(const {wall,startExtension,endExtension} of alignedWalls){const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,len=Math.hypot(dx,dz);if(!len)continue;const clipped=props.cutaway!==false&&!inside&&!wholeHouse&&isFrontWall(wall,poly,r.width,r.depth);const height=props.top?wh:clipped?Math.min(.08,wall.height):wall.height,ux=dx/len,uz=dz/len;const holes=(r.openings||[]).filter(o=>o.wallId===wall.id).map(o=>({start:o.offset,end:o.offset+o.width,bottom:o.sillHeight,top:o.sillHeight+o.height})).sort((a,b)=>a.start-b.start);let cursor=0;const add=(start:number,end:number,bottom:number,top:number)=>{if(end<=start||top<=bottom)return;const cx=wall.x1+ux*(start+end)/2,cz=wall.z1+uz*(start+end)/2;const embed=bottom<=1e-5?.02:0,m=box(walls,(end-start),top-bottom+embed,wall.thickness,cx,bottom+(top-bottom)/2-embed/2,cz,0xe8e7dc);(m.material as THREE.MeshStandardMaterial).side=THREE.DoubleSide;m.rotation.y=-Math.atan2(dz,dx)};add(-startExtension,0,0,height);for(const h of holes){const begin=Math.max(cursor,Math.max(0,h.start)),end=Math.min(len,h.end);add(cursor,Math.min(len,h.start),0,height);add(begin,end,0,Math.min(height,h.bottom));add(begin,end,Math.min(height,h.top),height);cursor=Math.max(cursor,end)}add(cursor,len,0,height);add(len,len+endExtension,0,height)}rt.roomGroup.add(walls);
+  for(const {wall,startExtension,endExtension} of alignedWalls){const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,len=Math.hypot(dx,dz);if(!len)continue;const clipped=props.cutaway!==false&&!inside&&isFrontWall(segments.find(segment=>segment.id===wall.id)||wall,poly,r.width,r.depth);const height=props.top?wh:clipped?Math.min(.08,wall.height):wall.height,ux=dx/len,uz=dz/len;const holes=(r.openings||[]).filter(o=>o.wallId===wall.id).map(o=>({start:o.offset,end:o.offset+o.width,bottom:o.sillHeight,top:o.sillHeight+o.height})).sort((a,b)=>a.start-b.start);let cursor=0;
+   const cuts=wallBreaks(finishes,wall.x1,wall.z1,ux,uz,wall.thickness/2+.025);
+   const addSpan=(start:number,end:number,bottom:number,top:number)=>{if(end<=start||top<=bottom)return;const cx=wall.x1+ux*(start+end)/2,cz=wall.z1+uz*(start+end)/2;const embed=bottom<=1e-5?.02:0,m=box(walls,(end-start),top-bottom+embed,wall.thickness,cx,bottom+(top-bottom)/2-embed/2,cz,0xe8e7dc);(m.material as THREE.Material).dispose();wallUV(m.geometry,(start+end)/2,m.position.y);
+    const left=finishes.find(finish=>containsPoint(finish.polygon,cx-uz*(wall.thickness/2+.025),cz+ux*(wall.thickness/2+.025)));
+    const right=finishes.find(finish=>containsPoint(finish.polygon,cx+uz*(wall.thickness/2+.025),cz-ux*(wall.thickness/2+.025)));
+    (m as THREE.Mesh).material=[materials.plaster,materials.plaster,materials.caps,materials.caps,left?.wall??materials.plaster,right?.wall??materials.plaster];m.rotation.y=-Math.atan2(dz,dx);
+    if(bottom<.001&&top>.12)for(const side of [-1,1]){
+     const px=cx-uz*side*(wall.thickness/2+.007),pz=cz+ux*side*(wall.thickness/2+.007);
+     if(!finishes.some(finish=>containsPoint(finish.polygon,px-uz*side*.02,pz+ux*side*.02)))continue;
+     const plinth=box(walls,end-start,.075,.014,px,.0375,pz,0xded8cb);(plinth.material as THREE.Material).dispose();plinth.material=materials.plinth;plinth.rotation.y=m.rotation.y;
+    }
+   };
+   const add=(start:number,end:number,bottom:number,top:number)=>{
+    for(const cut of cuts){
+     if(cut<=start+.0001||cut>=end-.0001)continue;
+     addSpan(start,cut,bottom,top);
+     start=cut;
+    }
+    addSpan(start,end,bottom,top);
+   };
+   add(-startExtension,0,0,height);for(const h of holes){const begin=Math.max(cursor,Math.max(0,h.start)),end=Math.min(len,h.end);add(cursor,Math.min(len,h.start),0,height);add(begin,end,0,Math.min(height,h.bottom));add(begin,end,Math.min(height,h.top),height);cursor=Math.max(cursor,end)}add(cursor,len,0,height);add(len,len+endExtension,0,height)}rt.roomGroup.add(walls);
   for(const w of topologyRoom||r.wallSegments?.length?[]:r.windows||[]){
    const g=new THREE.Group(),{height,bottom}=windowHeights(w,r);
    const y=props.top?.025:bottom+height/2;
@@ -166,14 +204,19 @@ export default function SceneView(props:Props){
   if(r.door&&!topologyRoom&&!r.wallSegments?.length){const door=r.door;const g=new THREE.Group();const d=door.clearance,along=door.width;const horizontal=['south','north'].includes(door.wall);const x=horizontal?door.offset+along/2:(door.wall==='west'?d/2:r.width-d/2);const z=horizontal?(door.wall==='south'?d/2:r.depth-d/2):door.offset+along/2;const q=new THREE.Mesh(new THREE.PlaneGeometry(horizontal?along:d,horizontal?d:along),new THREE.MeshBasicMaterial({color:0xcab38c,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false}));q.rotation.x=-Math.PI/2;q.position.set(x,.022,z);g.add(q);rt.roomGroup.add(g)}
  },[props.scene.room,props.scene.house?.rooms,props.top,inside,props.cutaway]);
  useEffect(()=>{
-  runtime.current?.furniture.sync(props.scene.items);
+  const rt=runtime.current;if(!rt)return;
+  rt.materials.setFinishes(props.finishPreview);
+  rt.invalidate();
+ },[props.finishPreview,props.scene.room,props.scene.house?.rooms,props.top,inside,props.cutaway]);
+ useEffect(()=>{
+  runtime.current?.furniture.sync(props.scene.items);runtime.current?.invalidate();
  },[props.scene.items]);
- useEffect(()=>{const rt=runtime.current;if(!rt)return;dispose(rt.highlight);rt.highlight.clear();const bad=new Set(props.validation?.issues.filter(x=>x.severity==='error').flatMap(x=>x.itemIds||[])||[]);for(const it of props.scene.items){if(it.id!==props.selectedId&&!bad.has(it.id))continue;const geo=new THREE.EdgesGeometry(new THREE.BoxGeometry(it.width+.05,Math.max(.045,it.height+.05),it.depth+.05));const lines=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:it.id===props.selectedId?SELECTION_GREEN:0xc6604c}));lines.userData={itemId:it.id,height:it.height};lines.position.set(it.x,baseY(it)+it.height/2,it.z);lines.rotation.y=THREE.MathUtils.degToRad(it.rotation);rt.highlight.add(lines)}for(const preference of props.scene.preferences){if(preference.kind!=='face_window')continue;const it=props.scene.items.find(item=>item.id===preference.itemId);if(!it)continue;const angle=THREE.MathUtils.degToRad(it.rotation),direction=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));const arrow=new THREE.ArrowHelper(direction,new THREE.Vector3(it.x,Math.max(.12,it.height+.1),it.z),Math.max(.55,it.depth*.85),SELECTION_GREEN,.14,.09);rt.highlight.add(arrow)}},[props.scene.items,props.scene.preferences,props.selectedId,props.validation]);
+ useEffect(()=>{const rt=runtime.current;if(!rt)return;dispose(rt.highlight);rt.highlight.clear();rt.invalidate();const bad=new Set(props.validation?.issues.filter(x=>x.severity==='error').flatMap(x=>x.itemIds||[])||[]);for(const it of props.scene.items){if(it.id!==props.selectedId&&!bad.has(it.id))continue;const geo=new THREE.EdgesGeometry(new THREE.BoxGeometry(it.width+.05,Math.max(.045,it.height+.05),it.depth+.05));const lines=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:it.id===props.selectedId?SELECTION_GREEN:0xc6604c}));lines.userData={itemId:it.id,height:it.height};lines.position.set(it.x,baseY(it)+it.height/2,it.z);lines.rotation.y=THREE.MathUtils.degToRad(it.rotation);rt.highlight.add(lines)}for(const preference of props.scene.preferences){if(preference.kind!=='face_window')continue;const it=props.scene.items.find(item=>item.id===preference.itemId);if(!it)continue;const angle=THREE.MathUtils.degToRad(it.rotation),direction=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));const arrow=new THREE.ArrowHelper(direction,new THREE.Vector3(it.x,Math.max(.12,it.height+.1),it.z),Math.max(.55,it.depth*.85),SELECTION_GREEN,.14,.09);rt.highlight.add(arrow)}},[props.scene.items,props.scene.preferences,props.selectedId,props.validation]);
  useEffect(()=>{runtime.current?.fit();},[inside,props.scene.room.width,props.scene.room.depth,props.scene.room.height,props.top]);
  useEffect(()=>{runtime.current?.renderer.domElement.setAttribute('aria-label',props.editable===false?'三维候选方案':'可编辑三维房间')},[props.editable]);
  const selectedBed=props.scene.items.find(item=>item.id===props.selectedId&&['double_bed','single_bed','kids_bed'].includes(item.category));
  const headMetadata=selectedBed?{itemId:selectedBed.id,localDirection:'-z',rightLocalDirection:'+x',reference:'站在床尾看床头',x:selectedBed.x-Math.sin(selectedBed.rotation*Math.PI/180)*selectedBed.depth/2,z:selectedBed.z-Math.cos(selectedBed.rotation*Math.PI/180)*selectedBed.depth/2}:undefined;
- return <div ref={host} className="scene-canvas" data-testid="scene-canvas" data-models={JSON.stringify(models)} data-layout={JSON.stringify(props.scene.items.map(it=>[it.id,it.x,it.z,it.rotation]))} data-placement={JSON.stringify(props.scene.items.map(it=>({id:it.id,x:it.x,y:baseY(it),z:it.z,rotation:it.rotation,supportId:it.supportId??null})))} data-bed-head={headMetadata?JSON.stringify(headMetadata):undefined}><ModelLoading states={models} retry={()=>runtime.current?.furniture.retry()}/>{snapLabel&&<div className="surface-snap-hint" role="status">{snapLabel}</div>}{selectedBed&&<div ref={headMarker} className="bed-head-marker" data-testid="bed-head-marker" title="枕头和床头板所在的一端；左右按站在床尾看床头判断">床头<span>左右：站在床尾看床头</span></div>}
+ return <div ref={host} className="scene-canvas" data-testid="scene-canvas" data-models={JSON.stringify(models)} data-layout={JSON.stringify(props.scene.items.map(it=>[it.id,it.x,it.z,it.rotation]))} data-placement={JSON.stringify(props.scene.items.map(it=>({id:it.id,x:it.x,y:baseY(it),z:it.z,rotation:it.rotation,supportId:it.supportId??null})))} data-bed-head={headMetadata?JSON.stringify(headMetadata):undefined}><ModelLoading states={models} retry={()=>runtime.current?.furniture.retry()}/>{snapLabel&&<div className="surface-snap-hint" role="status">{snapLabel}</div>}
   <button type="button" className="room-inside-toggle" aria-pressed={inside} disabled={props.top} onClick={props.onToggleInside}>{inside?'退出室内':'进入室内'}</button>
  </div>;
 }

@@ -1,0 +1,5 @@
+export type FloorplanEditOperation={
+ op:'move_space_vertex'|'move_room_vertex'|'add_space_vertex'|'delete_space_vertex'|'add_room_vertex'|'delete_room_vertex'|'add_space'|'delete_space'|'move_wall_endpoint'|'translate_wall'|'add_wall'|'delete_wall'|'set_wall_property'|'set_wall_thickness'|'add_opening'|'move_opening'|'delete_opening'|'set_opening_property'|'rename_space'|'set_space_type'|'set_room_dimension'|'set_room_height'|'set_all_wall_thickness'|'set_all_wall_height'|'delete_selected'|'undo'|'redo'|'fit_view';
+ spaceId:string|null;points:number[][]|null;wallId:string|null;openingId:string|null;vertexIndex:number|null;indices:number[]|null;endpoint:1|2|null;kind:'door'|'window'|null;property:'name'|'type'|'offset'|'width'|'sillHeight'|'height'|'thickness'|'width'|'depth'|null;x:number|null;z:number|null;x2:number|null;z2:number|null;dx:number|null;dz:number|null;offset:number|null;width:number|null;sillHeight:number|null;height:number|null;value:number|string|null;
+};
+export type FloorplanAssistantResult={message:string;operations:FloorplanEditOperation[]};

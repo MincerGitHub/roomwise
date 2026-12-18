@@ -25,6 +25,7 @@ ALIASES = {
     "tv_stand": ["电视柜"], "wardrobe": ["衣柜"], "rug": ["地毯"],
     "storage_box": ["收纳箱", "箱子", "纸箱"],
     "floor_lamp": ["落地灯"],
+    "wall_tv": ["壁挂电视", "电视机", "电视"],
 }
 
 
@@ -206,7 +207,7 @@ def _vanity_syntax(clause):
 
 def _relative_furniture_syntax(clause):
     """Recognize a complete object-to-object relation, preserving each reference."""
-    return re.fullmatch('(?:请帮我|帮我|请|把|将)?(?P<subject>.+?)(?:放置在|放在|放到|摆放在|摆在|摆到|挪到|移到|位于|在)(?P<target>.+?)(?P<relation>前面|前方|前|后面|后方|后|左侧|左边|左面|右侧|右边|右面|旁边)', clause.strip())
+    return re.fullmatch('(?:请帮我|帮我|请|把|将)?(?P<subject>.+?)(?:放置在|放在|放到|摆放在|摆在|摆到|挪到|移到|位于|在)(?P<target>.+?)(?P<relation>正对面|对面|正前方|前面|前方|前|后面|后方|后|左侧|左边|左面|右侧|右边|右面|旁边)', clause.strip())
 
 
 def _relative_reference_matches(reference, item, selected_id=None, subject=False):
@@ -436,6 +437,7 @@ def apply_command(scene: dict, text: str, selected_id: str | None = None):
         relative = _relative_furniture_syntax(clause)
         if relative and not _vanity_syntax(clause) and not _bedside_syntax(clause):
             direction = {"前面": "front", "前方": "front", "前": "front",
+                         "对面": "front", "正对面": "front", "正前方": "front",
                          "后面": "back", "后方": "back", "后": "back",
                          "左侧": "left", "左边": "left", "左面": "left",
                          "右侧": "right", "右边": "right", "右面": "right"}.get(relative["relation"])
@@ -468,6 +470,10 @@ def apply_command(scene: dict, text: str, selected_id: str | None = None):
             relative_commands[subject["id"]] = requested
             _add_preference(result, subject["id"], "relative_position", target["id"], required=required,
                             direction=direction)
+            if (relative['relation'] in {'对面','正对面'} and
+                    {subject['category'],target['category']} & {'wall_tv'}):
+                # Keep position and screen orientation in the saved contract.
+                _add_preference(result,subject['id'],'face_item',target['id'],required=required)
             side_name = {"front": "前方", "back": "后方", "left": "左侧", "right": "右侧"}[direction]
             changes.append({"itemId": subject["id"], "field": "preference", "value": "relative_position",
                             "targetId": target["id"], "direction": direction, "required": required,

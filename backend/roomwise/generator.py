@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from contextlib import contextmanager
+from contextvars import ContextVar
 from .layout_templates import functional_template
 from hashlib import sha1
 import importlib
@@ -47,11 +49,25 @@ from .functional_constraints import evaluate_functional_spaces, front_rotation, 
 MAX_GENERATION_ITEMS = 32
 SEARCH_SECONDS = 8.0
 SEARCH_PLACEMENT_CHECKS = 12000
+_SEARCH_DEADLINE = ContextVar('roomwise_search_deadline',default=None)
+
+
+@contextmanager
+def search_time_limit(deadline):
+    """A request-local deadline shared by nested room/support searches."""
+    outer=_SEARCH_DEADLINE.get()
+    token=_SEARCH_DEADLINE.set(min(deadline,outer) if outer is not None else deadline)
+    try:
+        yield
+    finally:
+        _SEARCH_DEADLINE.reset(token)
 
 
 class SearchBudget:
     def __init__(self):
         self.deadline = time.monotonic() + SEARCH_SECONDS
+        shared=_SEARCH_DEADLINE.get()
+        if shared is not None:self.deadline=min(self.deadline,shared)
         self.remaining = SEARCH_PLACEMENT_CHECKS
         self.exhausted = False
 
@@ -1059,6 +1075,12 @@ def _generate_supported_layouts(scene, mode, count, seed, pool_limit=None, retur
 
 
 def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limit=None, _return_candidate_pool=False):
+    if mode == 'constraints':
+        from .constraints import generate
+        return generate(scene,count,seed)
+    if mode == "instructscene":
+        from .instructscene.provider import generate
+        return generate(scene, count, seed)
     requested_count = count
     pool_limit = _pool_limit or _candidate_pool_size(count)
     if len(scene["items"]) <= MAX_GENERATION_ITEMS and any(item.get("supportId") for item in scene["items"]):
@@ -1131,6 +1153,8 @@ def generate_layouts(scene: dict, mode="hybrid", count=3, seed=42, *, _pool_limi
     # not search. Start the placement budget only after those checks so a busy
     # process cannot consume the entire candidate budget before trying a pose.
     budget = SearchBudget()
+    diagnostics['searchLimits']['effectiveSeconds']=round(max(0.,budget.deadline-time.monotonic()),3)
+    diagnostics['searchLimits']['sharedHouseDeadline']=_SEARCH_DEADLINE.get() is not None
 
     def accept(proposed, actual_method):
         if proposed is None:

@@ -291,7 +291,7 @@
         "width": 8.48,
         "height": 8.34
       },
-      "source": "floorplannet-lite+source-strokes",
+      "source": "raster2seq-raster2graph512+gpt",
       "topology": {
         "version": 1,
         "roomBoundaries": [

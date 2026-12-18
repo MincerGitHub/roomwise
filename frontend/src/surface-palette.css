@@ -1,0 +1,189 @@
+.texture-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 7px;
+}
+#root .app-shell .room-preview .surface-palette .texture-swatches button {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+  color: #596657 !important;
+}
+#root .app-shell .room-preview .texture-swatches img {
+  display: block;
+  width: 100%;
+  height: 43px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid #23341c15;
+}
+.texture-swatches button:is(:hover,:focus-visible) img { outline: 1px solid #86a183; }
+.texture-swatches button[aria-pressed=true] img { outline: 2px solid #4c7450; outline-offset: 1px; }
+#root .app-shell .texture-swatches button span { font-size: 12px !important; }
+.texture-swatches button[aria-pressed=true] span { color: #315e36; font-weight: 600; }
+.texture-swatches svg {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  border-radius: 50%;
+  padding: 2px;
+  color: white;
+  background: #436d49;
+}
+#root .app-shell .editor-workspace .preview-header-actions .finish-toggle[aria-expanded=true] {
+  background: #e5efdf !important;
+  color: #355f3e !important;
+}
+#root .app-shell .surface-palette[data-mode=texture] { width: min(326px,calc(100% - 24px)); gap: 12px; }
+@media (max-width: 520px) {
+  #root .app-shell .room-preview .preview-header-actions:has(.finish-toggle) { gap: 2px; }
+  #root .app-shell .room-preview .preview-header-actions:has(.finish-toggle) .btn {
+    gap: 4px;
+    padding-inline: 6px !important;
+  }
+  #root .app-shell .room-preview .preview-header-actions:has(.finish-toggle) .btn:last-child span { display: none; }
+  #root .app-shell .room-preview .surface-palette[data-mode=texture] { gap: 7px; width: 100%; }
+  #root .app-shell .room-preview .texture-swatches img { height: 35px; }
+  #root .app-shell .room-preview .surface-palette .texture-swatches button { font-size: 11px !important; }
+  .texture-swatches { gap: 7px; margin-top: 5px; }
+}
+#root .app-shell .surface-palette {
+  grid-area: stage;
+  position: relative;
+  z-index: 22;
+  place-self: start end;
+  width: min(302px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 15px;
+  padding: 16px;
+  border: 1px solid #fff;
+  border-radius: 16px;
+  background: rgb(252 254 249 / 96%);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 40px #28402224, 0 1px 5px #28402212;
+  outline: none;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #26392c;
+}
+.surface-palette :is(.finish-heading,.finish-label,.finish-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.finish-heading strong { font-size: 15px; flex-shrink: 0; }
+.finish-heading span {
+  color: #436848;
+  background: #e7f1e3;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.finish-label span { color: #717d74; font-size: 12px; }
+#root .app-shell .room-preview .surface-palette .finish-label button {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 4px;
+  padding: 3px 1px !important;
+  min-height: 24px;
+  background: transparent !important;
+  border: 0 !important;
+  color: #456a48 !important;
+  font-size: 12px !important;
+}
+.finish-label button:disabled { opacity: .5; }
+.finish-swatches {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+#root .app-shell .room-preview .surface-palette .finish-swatches :is(button,.finish-custom) {
+  display: grid;
+  position: relative;
+  place-items: center;
+  padding: 0 !important;
+  aspect-ratio: 1;
+  cursor: pointer;
+  margin: 0;
+  min-width: 0;
+  border-radius: 50% !important;
+  border: 1px solid #182a1f1a !important;
+  color: #fff !important;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+}
+#root .app-shell .room-preview .surface-palette .finish-swatches button {
+  --control-bg: var(--swatch);
+  --control-hover: var(--swatch);
+  --control-active: var(--swatch);
+}
+#root .app-shell .room-preview .surface-palette .finish-swatches button:hover { box-shadow: 0 0 0 2px #76947055 !important; }
+#root .app-shell .finish-swatches :is([aria-pressed=true],[data-selected=true],:focus-visible),
+#root .app-shell .finish-custom:focus-within {
+  outline: 2px solid #476c48;
+  outline-offset: 2px;
+}
+#root .app-shell .room-preview .surface-palette .finish-swatches .finish-custom:not([data-selected=true]) {
+  border: 1px dashed #869784 !important;
+  background: white;
+  color: #476c48 !important;
+}
+.finish-swatches svg { filter: drop-shadow(0 1px 2px #0008); }
+.finish-custom:not([data-selected=true]) svg { filter: none; }
+#root .app-shell .finish-custom input[type=color] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.finish-actions {
+  justify-content: flex-end;
+  border-top: 1px solid #31402a15;
+  padding-top: 12px;
+}
+#root .app-shell .finish-actions .btn { min-height: 32px; padding: 5px 14px; font-size: 13px !important; }
+@media (max-height: 760px), (max-width: 780px) {
+  #root .app-shell .surface-palette { padding: 12px; gap: 9px; margin: 7px; max-height: calc(100% - 14px); }
+  .finish-actions { padding-top: 8px; }
+}
+@media (max-width: 760px) {
+  #root .app-shell .editor-workspace:not(.is-fullscreen) .room-preview:has(.surface-palette) {
+    height: clamp(530px, 75svh, 680px);
+  }
+  #root .app-shell .room-preview .preview-layout:has(.surface-palette) {
+    grid-template: "banner" auto "stage" minmax(0,1fr) "palette" auto / minmax(0,1fr);
+  }
+  #root .app-shell .room-preview .surface-palette {
+    grid-area: palette;
+    place-self: center;
+    margin: 0;
+    width: 100%;
+    max-height: 45svh;
+    padding: 10px max(14px, calc((100% - 306px) / 2));
+    border-radius: 0;
+    box-shadow: 0 -4px 20px #2840220c;
+  }
+  .finish-swatches { margin-top: 4px; gap: 11px; }
+}

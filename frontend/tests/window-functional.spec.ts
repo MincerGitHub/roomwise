@@ -34,6 +34,7 @@ test('a window desk with an existing round table generates and previews a usable
   await page.getByRole('button',{name:'返回当前布局',exact:true}).click();
  }
  await expect.poll(()=>canvas.getAttribute('data-layout')).toBe(original);
+ await page.getByLabel('展开方案',{exact:true}).click();
  await page.getByLabel('预览方案 1',{exact:true}).click();
  await expect(page.locator('.preview-banner')).toBeVisible();
  await expect(page.locator('.preview-inspection summary')).toContainText('空间检查通过');
@@ -74,7 +75,7 @@ test('multi-seat dining table keeps two chairs while a separate desk uses its sp
   const validation=await(await page.request.post('/api/validate',{data:{scene:candidate.scene}})).json();
   expect(validation.valid&&validation.requirements.satisfied&&validation.functionalSpaces.satisfied).toBe(true);
  }
- await page.getByLabel('预览方案 1',{exact:true}).click();
+ await expect(page.getByRole('group',{name:'切换方案',exact:true})).toBeVisible();
  await expect(page.locator('.preview-inspection summary')).toContainText('空间检查通过');
  await page.locator('.preview-inspection summary').click();
  await expect(page.locator('.preview-check-details .requirement-check.unmet')).toHaveCount(0);

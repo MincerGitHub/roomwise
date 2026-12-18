@@ -38,8 +38,8 @@ def _axes(target, direction):
 def _maximum_gap(item, target, preference):
     # A TV opposite a seat is not an adjacent piece of furniture. The wall
     # fixes its distance; viewing and obstruction checks still gate acceptance.
-    if (item.get("category") == "wall_tv" and target.get("category") in {"sofa", "armchair", "chair", "stool"}
-            and preference.get("direction") == "front"):
+    from .facing_constraints import television_seat_pair
+    if television_seat_pair(item,target) and preference.get('direction')=='front':
         return None
     return MAX_RELATIVE_GAP
 
@@ -69,13 +69,19 @@ def evaluate_relative_position(item, target, preference):
     max_gap = _maximum_gap(item, target, preference)
     satisfied = (gap >= MIN_RELATIVE_GAP - 1e-6 and (max_gap is None or gap <= max_gap + 1e-6)
                  and overlap >= required_overlap - 1e-6)
+    from .facing_constraints import television_seat_pair,evaluate_television_opposition
+    pair=television_seat_pair(item,target) if direction=='front' else None
+    opposition=evaluate_television_opposition(*pair) if pair else None
+    if opposition:satisfied=satisfied and opposition['satisfied']
     names = {"front": "前方", "back": "后方", "left": "左侧", "right": "右侧"}
     return {**base, "satisfied": satisfied,
-            "message": f"{item['label']}需位于{target['label']}{names[direction]}，并与目标家具保持可用间距。"
+            "message": (f"{item['label']}需位于{target['label']}对面，座位正面与屏幕需相向，偏差不超过 20°。" if pair else
+                        f"{item['label']}需位于{target['label']}{names[direction]}，并与目标家具保持可用间距。")
                        + ("当前满足。" if satisfied else "当前未满足。"),
             "metrics": {"gapMeters": round(gap, 3), "maxGapMeters": max_gap,
                         "lateralOverlapMeters": round(overlap, 3),
-                        "minLateralOverlapMeters": round(required_overlap, 3)}}
+                        "minLateralOverlapMeters": round(required_overlap, 3),
+                        **({k:v for k,v in opposition.items() if k!='satisfied'} if opposition else {})}}
 
 
 def relative_position_placements(item, target, preference, room=None):

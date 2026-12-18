@@ -341,6 +341,10 @@ body {
 #root .app-shell .editor-workspace.is-fullscreen .sidebar:has(.inspector-fields) { flex:1;min-height:0;overflow:auto; }
 @media(max-width:900px){
  #root .app-shell .sidebar:has(.inspector-fields) { scroll-margin-top:78px; }
+ /* Keep a short inspector tall enough for selection to scroll below the
+    fixed header instead of stopping above a compressed document bottom. */
+ #root .app-shell .editor-workspace:not(.is-fullscreen) .editor-tools .sidebar:has(.inspector-fields) { min-height:calc(100dvh - 96px); }
+ #root .app-shell .editor-workspace:not(.is-fullscreen) .editor-tools .sidebar:has(.inspector-fields) .sidebar-footer { margin-top:auto; }
  #root .app-shell .editor-workspace:has(.inspector-fields):not(.is-fullscreen) .planning-panel { min-height:0; }
  #root .app-shell .editor-workspace .sidebar-content:has(.inspector-fields) { padding:16px; }
  #root .app-shell .inventory-inspector .field :is(input,select) { min-height:40px;height:40px; }
@@ -357,10 +361,13 @@ body {
 #root .app-shell .editor-workspace .preview-banner h2 { color: #858c98 !important; }
 #root .app-shell .preview-header-actions .btn { min-height: 32px; font-size: 12px !important; }
 #root .app-shell .editor-workspace .preview-viewport {
-  background: radial-gradient(ellipse at 50% 45%, rgb(253 255 247 / 50%), rgb(227 239 217 / 28%)) !important;
+  background: radial-gradient(ellipse at 50% 35%, #fffefa 0%, #f6f9f2 52%, #e8efe4 100%) !important;
   border: 0 !important;
 }
 #root .app-shell .scene-canvas { background: transparent !important; }
+#root .app-shell .scene-canvas:has(.room-inside-toggle:enabled[aria-pressed=false]) > canvas {
+  filter: drop-shadow(0 12px 13px rgb(52 67 43 / 14%));
+}
 #root .app-shell .viewport .view-switch,
 #root .app-shell .viewport :is(.canvas-validation,.selected-label),
 #root .app-shell :is(.room-inside-toggle,.bed-head-marker,.surface-snap-hint) {

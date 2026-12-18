@@ -1,0 +1,168 @@
+{
+  "note": "Recorded same-category dataset code indices used in prior trials; not features extracted from user GLBs.",
+  "proxies": {
+    "wardrobe": {
+      "codes": [
+        10,
+        43,
+        4,
+        63
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 0
+    },
+    "double_bed": {
+      "codes": [
+        29,
+        54,
+        11,
+        8
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 1
+    },
+    "table": {
+      "codes": [
+        0,
+        48,
+        12,
+        55
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 2
+    },
+    "cabinet": {
+      "codes": [
+        32,
+        7,
+        7,
+        6
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 3
+    },
+    "nightstand": {
+      "codes": [
+        60,
+        34,
+        52,
+        30
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 4
+    },
+    "ceiling_lamp": {
+      "codes": [
+        36,
+        50,
+        57,
+        61
+      ],
+      "scene_id": "00110bde-f580-40be-b8bb-88715b338a2a_Bedroom-43072",
+      "index": 5
+    },
+    "tv_stand": {
+      "codes": [
+        33,
+        56,
+        36,
+        26
+      ],
+      "scene_id": "0018b6c8-c3b6-4fb8-a640-4b9b0b763254_MasterBedroom-282636",
+      "index": 0
+    },
+    "single_bed": {
+      "codes": [
+        39,
+        39,
+        41,
+        17
+      ],
+      "scene_id": "0018b6c8-c3b6-4fb8-a640-4b9b0b763254_MasterBedroom-282636",
+      "index": 1
+    },
+    "shelf": {
+      "codes": [
+        8,
+        48,
+        55,
+        53
+      ],
+      "scene_id": "0018b6c8-c3b6-4fb8-a640-4b9b0b763254_MasterBedroom-282636",
+      "index": 5
+    },
+    "pendant_lamp": {
+      "codes": [
+        20,
+        7,
+        20,
+        19
+      ],
+      "scene_id": "0018b6c8-c3b6-4fb8-a640-4b9b0b763254_MasterBedroom-282636",
+      "index": 6
+    },
+    "chair": {
+      "codes": [
+        34,
+        41,
+        31,
+        34
+      ],
+      "scene_id": "0071fae9-a2ce-481e-8a37-a2d307e1213d_SecondBedroom-199664",
+      "index": 4
+    },
+    "dressing_table": {
+      "codes": [
+        57,
+        16,
+        24,
+        4
+      ],
+      "scene_id": "00fc9d81-7397-4578-a865-920c4d89b44b_MasterBedroom-19988",
+      "index": 1
+    },
+    "desk": {
+      "codes": [
+        37,
+        61,
+        46,
+        23
+      ],
+      "scene_id": "00fc9d81-7397-4578-a865-920c4d89b44b_MasterBedroom-19988",
+      "index": 2
+    },
+    "sofa": {
+      "scene_id": "InstructScene/threed_front_livingroom/0003d406-5f27-4bbf-94cd-1cff7c310ba1_LivingRoom-54780",
+      "index": 0,
+      "source_label": "multi_seat_sofa",
+      "codes": [
+        41,
+        5,
+        36,
+        4
+      ]
+    },
+    "coffee_table": {
+      "scene_id": "InstructScene/threed_front_livingroom/0003d406-5f27-4bbf-94cd-1cff7c310ba1_LivingRoom-54780",
+      "index": 2,
+      "source_label": "coffee_table",
+      "codes": [
+        2,
+        10,
+        39,
+        14
+      ]
+    },
+    "bookshelf": {
+      "codes": [
+        3,
+        48,
+        3,
+        38
+      ],
+      "scene_id": "InstructScene/threed_front_bedroom/007e1443-462a-4dae-b47c-44cfc6a5a41d_Bedroom-7050",
+      "index": 3,
+      "source_label": "bookshelf"
+    }
+  }
+}

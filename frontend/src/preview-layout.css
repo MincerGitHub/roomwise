@@ -1,0 +1,190 @@
+/* Keep the form grouped at the top even when the viewport is tall. */
+#root .app-shell .editor-workspace .editor-tools .sidebar-content[data-tool=room] {
+  --room-control-height: 31px;
+  --room-field-gap: 10px;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 15px;
+}
+#root .app-shell .sidebar-content[data-tool=room] .field {
+  color: #617063;
+  font-size: 13px !important;
+  line-height: 1.45;
+  gap: 4px;
+}
+#root .app-shell .sidebar-content[data-tool=room] .field :is(input,select) {
+  height: var(--room-control-height);
+  min-height: var(--room-control-height) !important;
+  padding: 3px 7px !important;
+  border: 1px solid #dbe3d6 !important;
+  border-radius: 4px !important;
+  background-color: #ffffffba !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-variant-numeric: tabular-nums;
+}
+#root .app-shell .sidebar-content[data-tool=room] .field select { padding-right: 22px !important; }
+#root .app-shell .sidebar-content[data-tool=room] .field input[type=number] { appearance: textfield; }
+#root .app-shell .sidebar-content[data-tool=room] input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+#root .app-shell .sidebar-content[data-tool=room] .field :is(input,select):focus {
+  border-color: #729775 !important;
+  box-shadow: 0 0 0 2px #72977521 !important;
+}
+#root .app-shell .sidebar-content[data-tool=room] .section-heading h2 { font-size: 16px !important; }
+#root .app-shell .sidebar-content[data-tool=room] .room-section-heading { padding-top: 13px; }
+#root .app-shell .sidebar-content[data-tool=room] .room-section-heading h3 { font-size: 14px !important; }
+#root .app-shell .sidebar-content[data-tool=room] .floorplan-import-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+#root .app-shell .sidebar-content[data-tool=room] .floorplan-import-card .btn {
+  min-width: 0;
+  white-space: nowrap;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 9px !important;
+  border: 1px solid #dbe3d6 !important;
+  border-radius: 5px !important;
+  font-size: 13px !important;
+  box-shadow: none !important;
+  gap: 6px;
+}
+#root .app-shell .floorplan-import-card .floorplan-import-action { flex: 1; }
+#root .app-shell .floorplan-import-card .floorplan-import-thumb { width: 20px; height: 20px; }
+#root .app-shell .floorplan-import-card .floorplan-edit-button { flex: none; color: #42664a !important; }
+
+/* The fullscreen element has its own backdrop outside the page shell. */
+#root .app-shell .editor-workspace.is-fullscreen::backdrop { background: #f6f9f3; }
+#root .app-shell .editor-workspace.is-fullscreen {
+  background: #f6f9f3 !important;
+  grid-template-columns: clamp(280px,22vw,320px) minmax(0,1fr);
+  padding: 0;
+  gap: 0;
+}
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools[hidden] { display: none; }
+#root .app-shell .editor-workspace.is-fullscreen:has(> .editor-tools[hidden]) {
+  grid-template-areas: "planning";
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+}
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+  border-right: 1px solid #dce4d7;
+  background: #f9fbf7 !important;
+}
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools .tabs.tool-rail {
+  flex: none;
+  height: 56px;
+  margin: 0;
+  padding: 0 7px;
+  border: 0;
+  border-bottom: 1px solid #e2e8dd;
+  border-radius: 0;
+  background: #f9fbf7;
+  box-shadow: none !important;
+}
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools .tabs.tool-rail button {
+  min-height: 0;
+  height: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#root .app-shell .editor-workspace.is-fullscreen .editor-tools .tabs.tool-rail button.active {
+  color: #376844 !important;
+  background: transparent !important;
+  box-shadow: inset 0 -2px #53825c !important;
+}
+#root .app-shell .editor-workspace.is-fullscreen :is(.sidebar,.room-preview) {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  background: #f9fbf7 !important;
+}
+#root .app-shell .editor-workspace.is-fullscreen .room-preview .preview-banner {
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 16px;
+  background: #fcfdfb !important;
+  border-bottom: 1px solid #e2e8dd;
+}
+#root .app-shell .is-fullscreen .preview-banner h2 { color: #384e3e !important; font-size: 14px !important; }
+#root .app-shell .is-fullscreen .preview-banner .panel-toggle {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 6px !important;
+}
+#root .app-shell .is-fullscreen .preview-header-actions { margin-left: auto; gap: 4px; }
+#root .app-shell .is-fullscreen .preview-banner .scene-actions {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+#root .app-shell .is-fullscreen .preview-banner :is(.view-switch,.canvas-tools) {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  pointer-events: auto;
+}
+#root .app-shell .is-fullscreen .preview-banner .scene-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  background: transparent !important;
+  color: #59675f !important;
+  box-shadow: none !important;
+}
+#root .app-shell .is-fullscreen .preview-banner .canvas-tools {
+  border-left: 1px solid #dfe5dc;
+  padding-left: 12px;
+}
+#root .app-shell .is-fullscreen .preview-banner .canvas-tools button { width: 32px; padding: 0 !important; }
+#root .app-shell .is-fullscreen .preview-banner .scene-actions button.active {
+  background: #e5efe1 !important;
+  color: #386343 !important;
+}
+#root .app-shell .is-fullscreen .preview-banner button:hover:enabled { background-color: #edf3e9 !important; }
+@media (max-width: 900px) {
+  #root .app-shell .editor-workspace.is-fullscreen {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "stage" "editor";
+    grid-template-rows: minmax(0,1fr) min(42dvh,350px);
+  }
+  #root .app-shell .editor-workspace.is-fullscreen:has(> .editor-tools[hidden]) { grid-template-areas: "stage"; }
+  #root .app-shell .editor-workspace.is-fullscreen .editor-tools { border-right: 0; border-top: 1px solid #dce4d7; }
+  #root .app-shell .editor-workspace.is-fullscreen .editor-tools .tabs.tool-rail { height: 46px; }
+  #root .app-shell .editor-workspace.is-fullscreen .editor-tools .tabs.tool-rail button { flex-direction: row; }
+  #root .app-shell .editor-workspace .editor-tools .sidebar-content[data-tool=room] { --room-control-height: 35px; }
+}
+@media (max-width: 660px) {
+  #root .app-shell .editor-workspace.is-fullscreen .room-preview .preview-banner { padding: 6px 10px; gap: 4px; }
+  #root .app-shell .is-fullscreen .preview-banner .scene-actions { order: 1; width: 100%; justify-content: space-between; }
+  #root .app-shell .is-fullscreen .preview-banner .canvas-tools { border: 0; padding-left: 0; }
+  #root .app-shell .is-fullscreen .preview-header-actions .btn { padding: 6px 7px !important; }
+}
+@media (max-width: 360px) {
+  #root .app-shell .sidebar-content[data-tool=room] .floorplan-import-action > svg:last-child { display: none; }
+  #root .app-shell .sidebar-content[data-tool=room] .room-window-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

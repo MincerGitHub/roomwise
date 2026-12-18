@@ -4,7 +4,7 @@ from math import cos, radians, sin
 SURFACE_CATEGORIES = {"desk", "table", "coffee_table", "nightstand", "tv_stand", "cabinet", "children_cabinet"}
 EDGE_MARGIN = .03
 EPSILON = 1e-5
-WALL_APPLIANCES = {"wall_tv", "air_conditioner"}
+WALL_APPLIANCES = {"wall_tv", "air_conditioner", "water_heater", "range_hood", "wall_cabinet"}
 
 
 def elevation(item):

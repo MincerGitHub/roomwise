@@ -49,11 +49,17 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId,i
  const [modelLoaded,setModelLoaded]=useState(false);
  const [reconstructionJobId,setReconstructionJobId]=useState<string|null>(null),[reconstructionJob,setReconstructionJob]=useState<FurnitureJob|null>(null);
  const [status,setStatus]=useState<{enabled:boolean;message:string;reconstruction:{enabled:boolean;message:string}}|null>(null),[dirty,setDirty]=useState(false),[styleText,setStyleText]=useState('');
+ const editorRef=useRef<HTMLFieldSetElement>(null);
  const requestId=useRef(crypto.randomUUID()),pendingPublish=useRef<{draftId:string;expectedVersion:number;assetUrl:string;requestId:string}|null>(null),openGeneration=useRef(0),alive=useRef(true),inFlight=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;openGeneration.current++}},[]);
  async function refresh(){const listing=await api<{assets:FurnitureAsset[];drafts:FurnitureDraft[]}>('/furniture');if(alive.current){setAssets(listing.assets);setDrafts(listing.drafts)}}
  useEffect(()=>{refresh().catch(error=>setMessage(String(error)));api<{enabled:boolean;message:string;reconstruction:{enabled:boolean;message:string}}>('/furniture/status').then(setStatus).catch(error=>setMessage(String(error)))},[]);
  useEffect(()=>{if(initialDraftId)openDraft(initialDraftId)},[initialDraftId]);
+ useEffect(()=>{
+  if(!draft)return;
+  const frame=requestAnimationFrame(()=>editorRef.current?.scrollIntoView({block:'start',behavior:'smooth'}));
+  return()=>cancelAnimationFrame(frame);
+ },[draft?.id]);
  function loadDraft(value:FurnitureDraft){const completed=completeFurnitureProperties(value.properties,catalog);setDraft(value);setProperties(completed);setStyleText(completed.styleTags.join(','));setDirty(false);setModelLoaded(false);requestId.current=crypto.randomUUID();pendingPublish.current=null;setReconstructionJobId(value.reconstructionJobId||null)}
  function clearEditor(){setDraft(null);setProperties(null);setJob(null);setJobId(null);setReconstructionJobId(null);setReconstructionJob(null);setDirty(false);setStyleText('');pendingPublish.current=null;requestId.current=crypto.randomUUID()}
  async function openDraft(identifier:string){
@@ -194,7 +200,7 @@ export default function FurnitureLibrary({catalog,onClose,onAdd,initialDraftId,i
   {message&&<p className="furniture-message" role="status">{message}</p>}
   {jobId&&<p role="status">{job?.status==='processing'?'识别中…':'识别排队中…'}</p>}
   {reconstructionJobId&&<p role="status">{reconstructionJob?.status==='processing'?'模型生成中…':'模型排队中…'}</p>}
-  {draft&&properties&&<fieldset disabled={busy||!!jobId} className="furniture-editor"><legend>2. 核对属性和模型</legend>
+  {draft&&properties&&<fieldset ref={editorRef} disabled={busy||!!jobId} className="furniture-editor" aria-label="家具修改编辑器"><legend>2. 核对属性和模型</legend>
    {draft.modelSource?.kind==='imported_glb'&&<p className="furniture-upload-note">导入模型，请核对尺寸和朝向。{draft.modelSource.note}</p>}
    <div className="furniture-photos">{draft.photoUrls.map((url,index)=><a href={url} target="_blank" rel="noreferrer" key={url}><img src={url} alt={`家具原图 ${index+1}`}/></a>)}</div>
    {draft.recognition&&<details className="furniture-evidence"><summary>识别详情</summary><p>{draft.recognition.views.map(view=>`图${view.imageIndex+1} ${view.view}：${view.description}`).join('；')}</p>{[...draft.recognition.warnings,...draft.recognition.uncertainFields].map((text,index)=><p key={index}>{text}</p>)}</details>}

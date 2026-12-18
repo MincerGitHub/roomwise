@@ -364,7 +364,7 @@ def validate_plan_against_scene(plan: IntentPlan | dict, scene: dict):
         if op.name == "clear_door" and not scene["room"].get("door"):
             raise ValueError("请先设置房门位置。")
         if op.name == "center_item":
-            if (len(op.itemIds) != 1 or items[op.itemIds[0]]["category"] in {"rug", "wall_tv", "air_conditioner", "laptop"}
+            if (len(op.itemIds) != 1 or items[op.itemIds[0]]["category"] in {"rug", "wall_tv", "air_conditioner", "water_heater", "range_hood", "wall_cabinet", "laptop"}
                     or items[op.itemIds[0]].get("supportId")):
                 raise ValueError("居中目标需要一件现有落地实体家具。")
         if op.name in ("near_window", "face_window"):

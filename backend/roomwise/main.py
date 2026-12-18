@@ -19,7 +19,7 @@ from .command_service import interpret_command
 from .intent_planner import language_status
 from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
-from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, ValidateRequest, FurnitureRoomRequest, Scene
+from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, FloorplanAssistantRequest, ValidateRequest, FurnitureRoomRequest, Scene
 from .storage import SceneStore, VersionConflict, runtime_directory
 from .furniture_api import router as furniture_router, close_service as close_furniture_service, require_local_origin
 
@@ -71,13 +71,26 @@ def _video_module():
 
 @app.get("/health")
 def health():
+    from .instructscene.provider import engine_status
     model = learning_status()
     try:
         video = _video_module().video_status()
     except HTTPException:
         video = {"available": False, "name": None, "limitations": ["视频模块不可用"]}
     language = language_status()
-    return {"status": "ok", "application": "roomwise", "version": __version__, "modelLoaded": bool(model.get("loaded", model.get("available", model.get("modelLoaded", False)))), "model": model, "videoDetector": video, "commandParser": "language_model_with_validated_executor" if language.get("enabled") else "offline_restricted_chinese", "language": language, "units": "metres"}
+    return {"status": "ok", "application": "roomwise", "version": __version__, "modelLoaded": bool(model.get("loaded", model.get("available", model.get("modelLoaded", False)))), "model": model, "videoDetector": video, "commandParser": "language_model_with_validated_executor" if language.get("enabled") else "offline_restricted_chinese", "language": language, "units": "metres", "layoutEngines": {"instructscene": engine_status()}}
+
+
+@app.post("/layout-engines/instructscene/check")
+def check_instructscene(request: ValidateRequest):
+    from .instructscene.provider import eligibility, engine_status
+    return {**eligibility(request.scene.model_dump(), request.scope), **engine_status()}
+
+
+@app.post("/layout-engines/constraints/check")
+def check_constraints(request: ValidateRequest):
+    from .constraints import eligibility,engine_status
+    return {**eligibility(request.scene.model_dump(),request.scope),**engine_status()}
 
 
 @app.get("/catalog")
@@ -236,9 +249,19 @@ async def analyze_floorplan(file: UploadFile = File(...)):
     destination = directory / f"{uuid.uuid4().hex}{suffix}"
     await _save_upload(file, destination, 20 * 1024 * 1024)
     try:
-        from .floorplan import floorplan, make_house
-        parsed = await run_in_threadpool(floorplan, destination)
+        from .floorplan import make_house
+        from .floorplan_raster2seq_gpt import floorplan_raster2seq_gpt
+        parsed = await run_in_threadpool(floorplan_raster2seq_gpt, destination)
         house = make_house(parsed)
+        from .house_validation import check_house_circulation
+        requested_entry = (parsed.get("processing") or {}).get("entryOpeningId")
+        if requested_entry:
+            house["entryOpeningId"] = requested_entry
+        circulation = check_house_circulation({"house": house})
+        if not circulation["entryOpeningId"] and house.get("entryOpeningId"):
+            house.pop("entryOpeningId", None)
+            circulation = check_house_circulation({"house": house})
+        house["entryOpeningId"] = circulation["entryOpeningId"]
         if not house["rooms"]:
             raise ValueError("没有找到闭合房间轮廓")
         primary_id = house["structure"].get("topology", {}).get("primaryRoomId")
@@ -249,16 +272,36 @@ async def analyze_floorplan(file: UploadFile = File(...)):
         destination.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"户型图解析失败：{str(exc)[:120]}") from exc
     return {"referenceImageUrl": f"/uploads/floorplans/{destination.name}", "room": room.model_dump(),
-            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "floorplannet-lite"),
+            "house": house, "activeRoomId": primary["id"], "source": parsed.get("source", "raster2seq-raster2graph512+gpt"),
             "processing": parsed.get("processing")}
+
+
+
+
+@app.post("/floorplan/assistant")
+async def floorplan_assistant(request: FloorplanAssistantRequest):
+    from .floorplan_assistant import plan_floorplan_edit
+    from .furniture_vision import VisionError
+    try:
+        selected_vertex = request.selectedVertex.model_dump() if request.selectedVertex else None
+        return await run_in_threadpool(plan_floorplan_edit, request.room.model_dump(), request.text, request.selectedId, request.selectedRoomId, selected_vertex)
+    except VisionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="GPT 返回的户型修改计划无效") from exc
 
 
 @app.post("/floorplan/rooms")
 def floorplan_rooms(update: FloorplanUpdate):
-    from .floorplan import make_house, reconcile_spaces
+    from .floorplan import build_room_topology, make_house, reconcile_spaces
     try:
         room = update.room.model_dump()
         original = update.original.model_dump()
+        # Space polygons are directly editable in the floorplan editor. Preserve
+        # those vertices as the source geometry instead of rebuilding them from
+        # the previous wall topology.
+        if room["spaces"] != original["spaces"]:
+            return make_house(build_room_topology(room, preserve_polygons=True))
         old_walls = {w["id"]: w for w in original["wallSegments"]}
         same_ids = set(old_walls) == {w["id"] for w in room["wallSegments"]}
         sx, sz = room["width"] / original["width"], room["depth"] / original["depth"]

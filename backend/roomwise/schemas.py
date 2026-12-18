@@ -11,8 +11,8 @@ CATEGORIES = (
     "armchair", "bookshelf", "cabinet", "chair", "children_cabinet", "coffee_table",
     "desk", "double_bed", "dressing_chair", "dressing_table", "kids_bed", "nightstand",
     "shelf", "single_bed", "sofa", "stool", "table", "tv_stand", "wardrobe", "rug", "storage_box", "floor_lamp",
-    "laptop", "wall_tv", "air_conditioner",
-    "kitchen_counter", "kitchen_sink", "stove", "bathroom_sink", "toilet", "shower",
+    "laptop", "wall_tv", "air_conditioner", "refrigerator", "washing_machine", "water_heater", "range_hood",
+    "kitchen_counter", "kitchen_sink", "stove", "wall_cabinet", "bathroom_sink", "toilet", "shower",
 )
 
 
@@ -70,6 +70,7 @@ class FloorOpening(DataModel):
 class FloorSpace(DataModel):
     id: str
     name: str
+    type: str | None = Field(default=None, max_length=40, exclude_if=lambda value: value is None)
     polygon: list[list[float]]
 
 
@@ -111,6 +112,14 @@ class ReferenceImageBounds(DataModel):
 
 
 class Room(DataModel):
+    floorTexture: Literal["oak", "parquet", "limestone", "marble", "terrazzo"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    wallTexture: Literal["plaster", "slats", "limestone", "marble", "subway"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    floorColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", exclude_if=lambda value: value is None)
+    wallColor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", exclude_if=lambda value: value is None)
     width: float = Field(default=5.2, gt=0.5, le=100)
     depth: float = Field(default=4.2, gt=0.5, le=100)
     height: float = Field(default=2.7, gt=0.5, le=20)
@@ -161,6 +170,20 @@ class Room(DataModel):
 class FloorplanUpdate(DataModel):
     room: Room
     original: Room
+
+
+class FloorplanVertexSelection(DataModel):
+    target: Literal["space", "room"]
+    spaceId: str | None = None
+    index: int = Field(ge=0)
+
+
+class FloorplanAssistantRequest(DataModel):
+    room: Room
+    text: str = Field(min_length=1, max_length=1000)
+    selectedId: str | None = None
+    selectedRoomId: str | None = None
+    selectedVertex: FloorplanVertexSelection | None = None
 
 
 class FurnitureParameters(DataModel):
@@ -351,7 +374,7 @@ class Scene(DataModel):
         for goal in self.roomGoals:
             if goal.kind == "center_item":
                 item = next((item for item in self.items if item.id == goal.itemId), None)
-                if item is None or item.category in {"rug", "wall_tv", "air_conditioner", "laptop"} or item.supportId:
+                if item is None or item.category in {"rug", "wall_tv", "air_conditioner", "water_heater", "range_hood", "wall_cabinet", "laptop"} or item.supportId:
                     raise ValueError("居中目标需要现有的落地实体家具")
             if goal.kind == "clear_door" and self.room.door is None:
                 raise ValueError("门前通道要求需要先设置房门")
@@ -434,7 +457,7 @@ class SceneRequest(DataModel):
 
 class GenerateRequest(SceneRequest):
     scope: Literal["room", "house"] = "room"
-    mode: Literal["rules", "model", "hybrid"] = "hybrid"
+    mode: Literal["rules", "model", "hybrid", "instructscene", "constraints"] = "hybrid"
     count: int = Field(default=3, ge=1, le=5)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
 

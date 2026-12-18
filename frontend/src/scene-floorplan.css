@@ -1,0 +1,5 @@
+.scene-room-label{position:absolute;transform:translate(-50%,-50%);padding:3px 7px;background:#fffff0d9;color:#4b604b;border:1px solid #ffffffcc;border-radius:5px;box-shadow:0 2px 7px #42553d18;font-size:10px;line-height:1.4;pointer-events:none;white-space:nowrap;z-index:2}
+.scene-canvas .room-wall-toggle{position:absolute;right:16px;top:16px;z-index:4;padding:7px 10px;font-size:11px}
+.scene-canvas[data-floor-plan] .bed-head-marker{font-size:10px;padding:3px 6px}
+.scene-canvas[data-floor-plan] .bed-head-marker span{display:none}
+@media(max-width:600px){.scene-room-label{font-size:9px;padding:2px 4px}.scene-canvas .room-wall-toggle{right:10px;top:16px}}

@@ -27,7 +27,7 @@ export type RequirementResult={satisfied:boolean;checks:RequirementCheck[]};
 export type FunctionalRelations=RequirementResult&{unsatisfied?:RequirementCheck[];warnings?:RequirementCheck[];note?:string};
 export type RoomTransfer={itemId:string;label:string;fromRoomId:string;toRoomId:string;fromRoomName:string;toRoomName:string};
 export type Candidate={scope?:'room'|'house';roomTransfers?:RoomTransfer[];affectedRoomIds?:string[];houseValidation?:HouseValidation;functionalSpaces?:FunctionalSpaces;id:string;scene:Scene;validation:Validation;score:number;mode:string;summary:string;diversity?:{signature:string;differentFrom:string|null;reasons:string[]};requirements?:RequirementResult;functionalRelations?:FunctionalRelations;quality?:{penalty:number;components:Record<string,number>;preferencePenalty:number}};
-export type VideoJob={status:string;progress:number;frames:{id:string;url:string;timestamp:number;sharpness:number}[];candidates:{trackId:string;label:string;category:string;confidence:number;frameUrl:string;bbox:number[]}[];detector?:string;limitations?:string[];error?:string};
+export type VideoJob={status:string;progress:number;frames:{id:string;url:string;timestamp:number;sharpness:number;segmentUrl?:string}[];candidates:{trackId:string;label:string;category:string;confidence:number;frameUrl:string;bbox:number[];objectId?:string;segmentUrl?:string}[];detector?:string;limitations?:string[];error?:string};
 export const sourceNames={brought:'搬来的旧家具',existing:'房内已有',new:'新增示意'};
 export function clone<T>(obj:T):T{return structuredClone(obj)}
 export async function api<T>(path:string,body?:unknown,method?:'GET'|'POST'|'DELETE'):Promise<T>{

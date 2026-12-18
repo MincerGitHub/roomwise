@@ -5,9 +5,10 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import struct
+import tempfile
 import uuid
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -20,13 +21,17 @@ from .generator import generate_layouts, learning_status
 from .geometry import validate_scene
 from .schemas import CommandRequest, GenerateRequest, SceneRequest, SuggestRequest, Room, FloorplanUpdate, ValidateRequest, FurnitureRoomRequest, Scene
 from .storage import SceneStore, VersionConflict, runtime_directory
-from .furniture_api import router as furniture_router, close_service as close_furniture_service
+from .furniture_api import router as furniture_router, close_service as close_furniture_service, require_local_origin
 
 
 APP_ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = runtime_directory()
 UPLOADS = RUNTIME / "uploads"
 UPLOADS.mkdir(parents=True, exist_ok=True)
+# Multipart uploads spill to disk; keep them off a potentially full system drive.
+UPLOAD_TEMP = RUNTIME / 'upload-tmp'
+UPLOAD_TEMP.mkdir(parents=True, exist_ok=True)
+tempfile.tempdir = str(UPLOAD_TEMP.resolve())
 store = SceneStore(RUNTIME / "roomwise.sqlite3")
 
 @asynccontextmanager
@@ -265,6 +270,87 @@ def floorplan_rooms(update: FloorplanUpdate):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+from pydantic import BaseModel, Field
+
+class DoubaoVideoRequest(BaseModel):
+    videoId: str = Field(min_length=1, max_length=64)
+    frameIds: list[str] = Field(min_length=1, max_length=5)
+    target: str = Field(min_length=1, max_length=200)
+    requestId: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+@app.get("/video/doubao/status")
+def doubao_status():
+    from .doubao import status
+    from .furniture_reconstruction import reconstruction_status
+    result = status()
+    result["hunyuanReady"] = reconstruction_status()["enabled"]
+    return result
+
+@app.get("/video/doubao/{identifier}")
+def doubao_job(identifier: str):
+    from .doubao_video import get
+    result = get(UPLOADS, identifier)
+    if result is None:
+        raise HTTPException(404, "豆包建模任务不存在")
+    return result
+
+@app.post("/video/doubao", dependencies=[Depends(require_local_origin)])
+def doubao_start(request: DoubaoVideoRequest):
+    from .doubao_video import start
+    from .furniture_api import service
+    from .furniture_reconstruction import reconstruction_status
+    if not reconstruction_status()["enabled"]:
+        raise HTTPException(503, "混元建模配置尚未就绪")
+    try:
+        identifier = start(UPLOADS, request.videoId, request.frameIds, request.target, request.requestId, service())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {"jobId": identifier}
+
+
+@app.get("/video/automatic/status")
+def automatic_status():
+    from .zero123 import status
+    return status()
+
+
+@app.get("/video/automatic/{identifier}")
+def automatic_job(identifier: str):
+    from .automatic_video import get
+    result = get(UPLOADS, identifier)
+    if result is None:
+        raise HTTPException(404, "自动建模任务不存在")
+    return result
+
+
+@app.post("/video/automatic", dependencies=[Depends(require_local_origin)])
+async def automatic_upload(file: UploadFile = File(...), maxItems: int = Query(3, ge=1, le=3)):
+    from .automatic_video import start
+    from .zero123 import status
+    from .furniture_api import service
+    from .furniture_reconstruction import reconstruction_status
+    from .furniture_segmentation import MODEL_PATH
+    if not MODEL_PATH.is_file():
+        raise HTTPException(503, '自动分割模型尚未安装')
+    if not reconstruction_status()['enabled']:
+        raise HTTPException(503, '混元建模配置尚未就绪')
+    if not status()['ready']:
+        raise HTTPException(503, status()['message'])
+    suffix = Path(file.filename or '').suffix.lower()
+    if suffix not in {'.mp4','.mov','.avi','.webm','.mkv'}:
+        raise HTTPException(415, "请选择视频文件")
+    directory = UPLOADS / 'videos'
+    directory.mkdir(exist_ok=True)
+    destination = directory / f'{uuid.uuid4().hex}{suffix}'
+    await _save_upload(file, destination, 100 * 1024 * 1024)
+    try:
+        identifier = start(UPLOADS, destination, service(), maxItems)
+    except ValueError as exc:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(409, str(exc)) from None
+    return {'jobId': identifier}
+
+
 @app.post("/video/analyze")
 async def analyze_video(file: UploadFile = File(...)):
     module = _video_module()
@@ -289,6 +375,17 @@ def video_job(job_id: str):
     if result is None:
         raise HTTPException(status_code=404, detail="视频任务不存在")
     return result
+
+
+@app.get("/video/jobs/{job_id}/frames/{frame_id}/segment")
+def video_frame_segment(job_id: str, frame_id: str, objectId: str | None = None):
+    from .furniture_segmentation import SegmentationError
+    try:
+        return _video_module().segment_frame(job_id, frame_id, objectId)
+    except SegmentationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
 
 
 @app.get("/experiments")

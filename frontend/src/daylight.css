@@ -1,0 +1,95 @@
+@import '@fontsource/cormorant/latin-600.css';
+.daylight {
+  --ink:#293b31; --muted:#56675a; --accent:#405f49; --rule:#bbc9af;
+  /* Light counterparts of the reference's GLASS and GLASS_SOFT surfaces. */
+  --wash:linear-gradient(165deg,#ffffffa6 0%,#ffffff36 42%,#f0f6da21 76%,#ffffff58 100%);
+  --rim:inset 0 1px 0 #fffffff0,inset 0 -1px 0 #ffffff70,0 12px 30px -20px #475b4169;
+  --window:linear-gradient(165deg,#fffff1b8 0%,#ffffff54 43%,#e4edcf3b 78%,#ffffff70),rgb(243 247 228 / 34%);
+  --window-shadow:inset 0 1px 0 white,inset 1px 0 0 #ffffffe0,inset -1px -1px 0 #b7c7a66b,0 25px 64px -28px #35483685,0 4px 12px -7px #43583b70;
+  background:linear-gradient(112deg,#f4eed8,#efefe4 35%,#e9eddd 70%,#eff2e8);
+  background-attachment:fixed;
+  min-height:100vh;color:var(--ink);font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+}
+.daylight .app-shell {--ink:#293b31;--accent:#405f49;--rule:#bbc9af;--green:#405f49;--line:#ced9c6;background:transparent}
+.daylight .workspace,.daylight .main-panel {background:transparent}
+.daylight .app-header {background:var(--wash),#fffbe526;border-color:#ffffffa0;backdrop-filter:blur(14px) saturate(125%);box-shadow:var(--rim)}
+.daylight .app-header :is(.brand,.brand small,.project-title,.icon-btn,.quiet){color:var(--ink)}
+.daylight .app-header :is(.brand-mark,.tag,.quiet){background:#e5edcc;border-color:#c7d3b5;color:var(--accent)}
+.daylight .app-header .brand span:not(.brand-mark),.daylight :is(.canvas-header h2,.sidebar-intro h1){font-family:Cormorant,Georgia,"Songti SC",serif}
+.daylight .workspace {max-width:1500px;margin:auto;padding:20px;display:grid;gap:14px 22px;align-items:start}
+.daylight .workspace .main-panel {display:contents}
+.daylight .workspace .main-panel>* {grid-column:1;min-width:0;margin:0}
+.daylight .workspace .canvas-header {padding:8px 0;border:0}
+.daylight .canvas-header h2 {font-size:30px;color:var(--ink)}
+.daylight .workspace .room-summary {background:none;padding:0;gap:10px;color:var(--ink)}
+.daylight .workspace :is(.room-summary-card,.sidebar,.tool-rail),.daylight :is(.canvas-tools,.view-switch,.modal,.furniture-context-menu) {
+  background:var(--wash),#ffffff24;backdrop-filter:blur(14px) saturate(125%);border:1px solid #ffffffad;box-shadow:var(--rim);border-radius:8px;color:var(--ink)
+}
+.daylight .room-summary-card {align-items:center;padding:10px 12px}
+.daylight .room-summary-card strong {font:500 17px/1.35 Consolas,monospace}.daylight .room-summary-card p {color:var(--muted)}
+.daylight .workspace .tabs.tool-rail {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:static;width:auto;height:auto;padding:4px;gap:2px}
+.daylight .workspace .tool-rail button {width:100%;height:42px;min-height:42px;min-width:0;padding:4px;gap:3px;font-size:11px;color:var(--muted);border-radius:6px}
+.daylight .workspace .tool-rail button.active,.daylight .viewport .view-switch .active,.daylight .btn.primary {background:var(--accent);border-color:var(--accent);color:#fff}
+.daylight .tool-rail button.active::before{display:none}.daylight .workspace .sidebar{width:100%;min-width:0;position:static;top:auto}
+.daylight .workspace .viewport {border:0;border-radius:0;width:100%;height:clamp(380px,58vh,710px)}
+.daylight .viewport .view-switch{background:var(--wash),#fffbe854;border:1px solid #fffc;backdrop-filter:blur(14px)}
+.daylight .app-shell :is(button:not(.context-menu-dismiss,.toggle), [role=button],summary),
+.daylight .furniture-library input[type=file]::file-selector-button{
+  --face:linear-gradient(163deg,#ffffffcb,#ffffff48 38%,#ffffff10 64%,#f8ffc48a),rgb(223 232 201 / 32%);
+  --edge:#ffffffd9 #ffffff83 #a4b38ea6 #ffffffe8;
+  --lift:0 5px 12px -7px #4d673f7d;
+  background:var(--face)!important;border:1px solid!important;border-color:var(--edge)!important;border-radius:8px!important;color:var(--ink);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 1px #a7b7998a,var(--lift)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(135%);backdrop-filter:blur(14px) saturate(135%);
+  transition:box-shadow .2s ease,border-color .2s ease,background-color .2s ease
+}
+.daylight .app-shell :is(button.btn.primary,.tool-rail button.active,.view-switch button.active,.command-box button){
+  --face:linear-gradient(110deg,#f2f4bccc,#c1deafd9 57%,#a8cdabe6);
+  --edge:#ffffffe6 #d9e6c9 #90ab8799 #fffce8;
+  --lift:0 6px 16px -7px #708d4c88;color:#233e2c
+}
+.daylight .app-shell button:is(.selected,.active,[aria-pressed=true]):not(.primary,.toggle){outline:1px solid #718c6899;outline-offset:-2px;color:#233e2c}
+.daylight .app-shell :is(button.danger,button.danger-action,button.furniture-delete){color:#873e30}
+.daylight .app-shell :is(button:not(.context-menu-dismiss,.toggle):enabled,[role=button],summary):hover{
+  --edge:white #fffe #a7bc99 #fffffff0;--lift:0 7px 15px -7px #516b4188
+}
+.daylight .app-shell button:not(.context-menu-dismiss,.toggle):enabled:active{box-shadow:inset 0 2px 4px #40573b45,inset 0 -1px 0 #fffc!important}
+.daylight .app-shell button:disabled{opacity:.5;cursor:not-allowed}
+.daylight .app-shell .toggle{box-shadow:inset 0 1px 2px #52684455,inset 0 -1px 0 #fff9;backdrop-filter:blur(10px)}
+.daylight .app-shell .main-panel>:is(.generation-bar,.conversation,.identified-requirements){background:transparent!important;padding:18px 0;border-color:var(--rule)!important}
+.daylight .app-shell :is(.modal,.furniture-context-menu,.toast,.sidebar){
+  background:var(--window);border:1px solid #ffffffbf;border-radius:16px;color:var(--ink);
+  box-shadow:var(--window-shadow);-webkit-backdrop-filter:blur(24px) saturate(130%);backdrop-filter:blur(24px) saturate(130%)
+}
+.daylight .app-shell :is(.modal-backdrop,.modal-backdrop.furniture-backdrop){background:rgb(67 79 54 / 19%);backdrop-filter:none}
+.daylight .app-shell :is(.furniture-library .modal-heading,.sidebar-footer){background:linear-gradient(#f6f9e8df,#f4f8e2bf);backdrop-filter:blur(12px);border-color:#ffffffb3}
+.daylight .app-shell :is(.furniture-library fieldset,.furniture-service,.furniture-import-entry,.inspector-fold,.owned-furniture-card){background:var(--wash);border-color:#ffffffa6;box-shadow:var(--rim)}
+.daylight .field-label{display:block;margin-bottom:4px}
+.daylight :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid #517751;outline-offset:2px}
+@media(min-width:901px){
+  .daylight .workspace {grid-template-columns:minmax(0,1fr) minmax(280px,340px);grid-template-rows:auto auto auto auto;align-content:start}
+  .daylight .workspace .main-panel>.canvas-header{grid-area:1/1}
+  .daylight .workspace .main-panel>.room-summary{grid-area:2/1}
+  .daylight .workspace .tool-rail{grid-area:2/2;align-self:end}
+  .daylight .workspace .main-panel>.viewport{grid-area:4/1}
+  .daylight .workspace .main-panel>.preview-banner{grid-area:3/1}
+  .daylight .workspace .sidebar{grid-area:4/2;height:clamp(380px,58vh,710px)}
+}
+@media(max-width:900px){
+  .daylight .workspace {grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+  .daylight .workspace .main-panel>:not(.canvas-header,.viewport,.room-summary,.preview-banner){order:7}
+  .daylight .workspace .main-panel>.canvas-header{order:0}
+  .daylight .workspace .main-panel>.preview-banner{order:1}
+  .daylight .workspace .main-panel>.viewport{order:2;height:clamp(300px,48svh,470px)}
+  .daylight .workspace .tabs.tool-rail{order:3}
+  .daylight .workspace .sidebar{order:4;height:auto;max-height:60svh}
+  .daylight .workspace .main-panel>.room-summary{order:5}
+}
+@media(prefers-reduced-transparency:reduce){
+  .daylight .app-shell :is(.room-summary-card,.sidebar,.tool-rail,.app-header,.modal,.furniture-context-menu,.toast,.viewport .view-switch,.canvas-tools,.modal-heading,.sidebar-footer,button:not(.context-menu-dismiss,.toggle),[role=button],summary),
+  .daylight .furniture-library input[type=file]::file-selector-button{background:#f8faed!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .daylight .app-shell :is(button.btn.primary,.tool-rail button.active,.view-switch button.active,.command-box button){background:#d5e6bb!important;color:#233e2c}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .daylight .app-shell :is(.modal,.furniture-context-menu,.toast,.sidebar){background:#f8faed}
+}

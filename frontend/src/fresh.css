@@ -1,0 +1,52 @@
+.fresh-workspace {
+  --rice:#fafaf8; --ink:#4a5568; --sub:#7a8a9e; --muted:#b0b8c4;
+  --hair:rgb(212 212 207 / .35); --mint:#98d8c8; --pink:#ffb7c5; --powder:#b8d4e3;
+  --leaf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='56' viewBox='0 0 48 56' fill='none' stroke='%239aafa4' stroke-width='.8' stroke-linecap='round'%3E%3Cpath d='M10 53Q22 35 32 4m-8 24Q8 28 9 16q12 1 15 12zm4-11Q27 7 37 4q1 8-9 13zm-9 22Q7 38 5 29q8-1 14 10zm3-8q8-13 19-10-4 9-19 10z'/%3E%3C/svg%3E");
+  background:var(--rice);color:var(--ink);font:300 15px/1.7 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+.fresh-workspace .app-shell {--ink:#4a5568;--accent:#657c74;--rule:var(--hair);--green:var(--accent);--line:var(--hair);--paper:var(--rice);--soft:#f2f5f1;min-height:100vh}
+.fresh-workspace :is(.app-shell,.app-shell *):not(svg,svg *,canvas,img) {
+  box-shadow:none!important;text-shadow:none!important;font-weight:300!important;letter-spacing:0!important;
+  border-color:var(--hair)!important;border-width:.5px!important;
+}
+.fresh-workspace .app-shell :is(h1,h2,h3,h4,button,summary,.eyebrow,.brand,.brand small,.tag,.canvas-guide) {text-transform:lowercase!important}
+.fresh-workspace .app-shell :is(h1,h2,h3,h4){font-family:inherit!important}
+.fresh-workspace .app-shell,.fresh-workspace .app-shell :is(header,aside,section,article,footer,.workspace,.main-panel,.modal,.tabs.tool-rail,.sidebar-intro,.sidebar-content,.sidebar-footer,.modal-heading,.furniture-service,.furniture-evidence,.furniture-import-entry,.suggest-box,.inspector-fold,.command-box,.language-status,.canvas-tools,.canvas-room-meta,.selected-label,.canvas-guide,.preview-banner,.toast,.furniture-context-menu,.note-card,.view-switch,.brand-mark,.tag,.item-symbol,.count,.sparkle-badge,.issue,.message,.generation-info) {
+  background:var(--rice)!important;color:var(--ink)!important;backdrop-filter:none!important;
+}
+.fresh-workspace .app-shell :is(.app-header,.sidebar,.main-panel,.room-summary) {background-image:repeating-linear-gradient(90deg,transparent 0 4px,#d4d4cf0a 4px 5px)!important}
+.fresh-workspace .app-shell :is(.brand,.project-title,.brand small,.eyebrow,.field,.tag,.panel-context,.studio-session,.section-heading,.hint,.generation-copy p,.item-card-text small,.generation-copy h3,.canvas-header h2,.sidebar-intro h1,.room-summary-card,.room-summary-card svg) {color:var(--ink)!important}
+.fresh-workspace .app-shell :is(.brand small,.eyebrow,.canvas-header h2>span,.room-summary-card p,.field-label,.item-card-text small){color:var(--sub)!important}
+.fresh-workspace .app-shell :is(button:not(.context-menu-dismiss),[role=button],summary,.btn,.candidate-card,.field input,.field select,.furniture-library fieldset) {
+  border-radius:8px!important;background:transparent!important;color:var(--ink)!important;
+  transition:background-color 500ms ease-in-out,color 500ms ease-in-out,border-color 500ms ease-in-out,opacity 500ms ease-in-out,translate 500ms ease-in-out!important;
+}
+.fresh-workspace .app-shell :is(.btn.primary,button.active,button.selected,.toggle.on,button[aria-pressed=true]) {background:#e7f1ec!important;color:var(--ink)!important}
+.fresh-workspace .app-shell :is(button:not(.context-menu-dismiss),[role=button]):enabled:hover {translate:0 -.5px;transform:none!important;background:#edf2ef!important}
+.fresh-workspace .app-shell button:active {transform:none!important;translate:none;opacity:.78}
+.fresh-workspace .app-shell .tool-rail button.active::before {background:var(--mint);width:1px}
+.fresh-workspace .app-shell .status-dot {background:var(--mint)}
+.fresh-workspace .app-shell :is(.room-summary-card,.main-panel>section:not(.viewport),.item-card,.modal,.note-card,.furniture-import-entry,.inspector-fold,.suggest-box){border-radius:8px!important}
+.fresh-workspace .app-shell :is(.identified-requirements,.generation-bar,.conversation) {
+  padding:128px max(5%,24px)!important;margin:0!important;border-inline:0!important;
+  background:var(--leaf) right 5% top 40px / 38px auto no-repeat var(--rice)!important;
+}
+.fresh-workspace .app-shell .canvas-header {padding:40px 5%;background:var(--leaf) right 5% center / 30px auto no-repeat!important}
+.fresh-workspace .app-shell .room-summary {padding:22px 5% 32px;gap:24px;color:var(--ink)}
+.fresh-workspace .app-shell .room-summary-card {background:transparent!important;border:0!important;padding:0;backdrop-filter:none}
+.fresh-workspace .app-shell .sidebar-content {padding-block:28px 56px}
+.fresh-workspace .app-shell .items-list {gap:10px}
+.fresh-workspace .app-shell .modal-backdrop {background:rgb(236 237 230 / .85);backdrop-filter:none}
+.fresh-workspace .app-shell :is(input:not([type=checkbox],[type=color],[type=file],[type=range]),textarea,select) {
+  background:transparent!important;color:var(--ink)!important;border:0!important;border-bottom:.5px solid var(--hair)!important;
+  border-radius:0!important;outline:none!important;transition:border-color 500ms ease-in-out!important;
+}
+.fresh-workspace .app-shell :is(input,textarea,select):focus {border-bottom-color:#64b5f6!important;outline:none!important}
+.fresh-workspace .app-shell :is(button,summary,a,[role=button]):focus-visible {outline:1px dotted var(--sub);outline-offset:2px}
+.fresh-workspace .field:has(>.field-label){position:relative;padding-top:15px;margin-block:8px 16px}
+.fresh-workspace .field-label {position:absolute;top:0;left:0;font-size:11px;pointer-events:none;transition:transform 500ms ease-in-out,color 500ms ease-in-out}
+.fresh-workspace .field:has(>input:placeholder-shown:not(:focus))>.field-label {transform:translateY(22px)}
+.fresh-workspace .field:focus-within>.field-label {color:var(--ink)!important}
+.fresh-workspace .app-shell input:not([type=color]),.fresh-workspace .app-shell textarea {text-transform:none}
+@media(max-width:780px){.fresh-workspace .app-shell .room-summary{gap:12px}.fresh-workspace .app-shell .canvas-header{padding:24px 5%}.fresh-workspace .room-summary-card>div{min-width:0}}
+@media(prefers-reduced-motion:reduce){.fresh-workspace .app-shell *{transition:none!important;animation:none!important;translate:none!important}}

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createFurnitureLoader} from './furnitureLoader';
 
 type AssetBytes={promise:Promise<ArrayBuffer>;bytes:number};
 const assets=new Map<string,AssetBytes>();
@@ -32,7 +32,7 @@ export async function loadFurnitureModel(url:string){
  const bytes=await modelBytes(url);
  const resourcePath=new URL('.',new URL(url,document.baseURI)).href;
  try{
-  const gltf=await new GLTFLoader().parseAsync(bytes,resourcePath);
+  const gltf=await createFurnitureLoader().parseAsync(bytes,resourcePath);
   return gltf.scene;
  }catch(error){assets.delete(url);throw error;}
 }

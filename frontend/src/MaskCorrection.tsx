@@ -1,0 +1,13 @@
+import {useEffect,useRef,useState} from 'react';
+type Correction={image:string;mask:string;warnings:string[];occupancy?:number};
+type Point={x:number;y:number;mode:'keep'|'remove'};
+export default function MaskCorrection({url,mask,onApply}:{url:string;mask:string;onApply:(value:Correction)=>void}){
+ const [mode,setMode]=useState<'keep'|'remove'>('remove'),[points,setPoints]=useState<Point[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const locked=useRef(false),alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+ async function apply(){
+  if(locked.current||!points.length)return;locked.current=true;setBusy(true);setError('');
+  try{const source=await fetch(url);if(!source.ok)throw new Error('原图读取失败');const form=new FormData();form.append('file',await source.blob(),'frame.jpg');form.append('mask',mask);form.append('points',JSON.stringify(points));const response=await fetch('/api/furniture/segment/correct',{method:'POST',body:form});const value=await response.json();if(!response.ok)throw new Error(value.detail||'纠错失败');if(alive.current){onApply(value);setPoints([])}}catch(e){if(alive.current)setError(String(e))}finally{locked.current=false;if(alive.current)setBusy(false)}
+ }
+ return <details className="mask-correction"><summary>点击纠错：保留家具 / 去除背景</summary><div className="video-crop-actions"><button className="btn" aria-pressed={mode==='keep'} disabled={busy} onClick={()=>setMode('keep')}>保留家具</button><button className="btn" aria-pressed={mode==='remove'} disabled={busy} onClick={()=>setMode('remove')}>去除背景</button><button className="btn" disabled={busy||!points.length} onClick={()=>setPoints(previous=>previous.slice(0,-1))}>撤销标记</button></div><div style={{position:'relative',width:'fit-content',maxWidth:'100%',margin:'12px auto'}}><img src={url} alt="点击原图纠错" style={{display:'block',maxWidth:'100%',maxHeight:520,cursor:'crosshair'}} onClick={event=>{if(busy||points.length>=30)return;const box=event.currentTarget.getBoundingClientRect();setPoints(previous=>[...previous,{x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height,mode}])}}/>{points.map((point,index)=><span key={index} style={{position:'absolute',left:`${point.x*100}%`,top:`${point.y*100}%`,transform:'translate(-50%,-50%)',color:'white',background:point.mode==='keep'?'#14794c':'#b83232',border:'2px solid white',borderRadius:'50%',width:20,height:20,textAlign:'center',pointerEvents:'none'}}>{point.mode==='keep'?'+':'−'}</span>)}</div><button className="btn primary" disabled={busy||!points.length} onClick={()=>void apply()}>{busy?'正在纠错…':`应用 ${points.length} 个标记`}</button>{error&&<p role="alert">{error}</p>}</details>;
+}

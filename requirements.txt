@@ -23,7 +23,7 @@ narwhals==2.27.1
 networkx==3.6.1
 numpy==2.5.4
 onnxruntime==1.31.0
-opencv-python-headless==5.0.0.93
+opencv-python==5.1.0.95
 opentelemetry-api==1.45.1
 packaging==26.3
 pillow==12.3.0
@@ -50,4 +50,5 @@ typing_extensions==4.16.0
 uvicorn==0.54.0
 
 cos-python-sdk-v5==1.9.45
-ultralytics==8.3.233
+
+ultralytics==8.3.253

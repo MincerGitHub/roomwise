@@ -129,12 +129,58 @@ def test_official_model_real_inference_shapes_if_downloaded():
     pytest.importorskip("onnxruntime")
     if not video.MODEL_PATH.exists():
         pytest.skip("optional official detector not downloaded")
-    detector = video.YoloXTinyDetector(video.MODEL_PATH)
-    output = detector.detect(np.zeros((120, 160, 3), dtype=np.uint8))
+    detector = video.Yolo11SegDetector(video.MODEL_PATH)
+    from io import BytesIO
+    from PIL import Image
+    stream = BytesIO()
+    Image.new("RGB", (160, 120)).save(stream, "JPEG")
+    output = detector.detect(stream.getvalue())
     assert isinstance(output, list)
     for candidate in output:
-        assert candidate["category"] in {"chair", "sofa", "double_bed", "table"}
+        assert candidate["category"] in video.CATEGORIES.values()
         assert len(candidate["bbox"]) == 4
         assert all(0 <= value <= 1 for value in candidate["bbox"])
-        assert 0.4 <= candidate["confidence"] <= 1
+        assert 0.3 <= candidate["confidence"] <= 1
     # A single blank frame is a runtime smoke test, not an accuracy benchmark.
+
+
+def test_video_candidates_reuse_saved_identity_and_mask(tmp_path, monkeypatch):
+    import json
+    from io import BytesIO
+    import numpy as np
+    from PIL import Image
+    from roomwise import furniture_segmentation as segmentation
+    uploads = tmp_path / "uploads"
+    source = make_video(uploads / "room.avi")
+    mask = np.zeros((120, 160), dtype=bool)
+    mask[20:100, 30:90] = True
+    calls = []
+    def segment(data, **options):
+        calls.append(options)
+        image = Image.open(BytesIO(data)).convert("RGB")
+        item = segmentation.cutout(image, mask)
+        return {"objects": [dict(item, id="7", label="椅子", category="chair", confidence=.9, mask=segmentation.encode_mask(mask))]}
+    monkeypatch.setattr(segmentation, "segment", segment)
+    monkeypatch.setattr(video, "_get_detector", lambda: video.Yolo11SegDetector.__new__(video.Yolo11SegDetector))
+    monkeypatch.setattr(segmentation, "refine_mask", lambda image, coarse: coarse)
+    result = wait_complete(video.start_analysis(source, uploads))
+    assert result["status"] == "complete"
+    assert len(calls) == len(result["frames"])
+    assert all(call["refine"] is False for call in calls)
+    candidate = result["candidates"][0]
+    assert candidate["objectId"] == "7"
+    assert "mask" not in candidate
+    job_id = candidate["segmentUrl"].split("/")[4]
+    frame_id = candidate["segmentUrl"].split("/")[6]
+    original_calls = len(calls)
+    saved = video.segment_frame(job_id, frame_id, "7")["objects"][0]
+    assert saved["label"] == candidate["label"]
+    assert saved["mask"] == segmentation.encode_mask(mask)
+    assert saved["id"] == "7"
+    assert "cleanImage" in saved
+    assert len(calls) == original_calls
+    with pytest.raises(ValueError, match="候选目标"):
+        video.segment_frame(job_id, frame_id, "missing")
+    with pytest.raises(ValueError):
+        video.segment_frame(job_id, "../frame-0", "7")
+    assert len(calls) == original_calls

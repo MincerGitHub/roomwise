@@ -61,6 +61,52 @@ def status():
     return {**vision_status(), "reconstruction": reconstruction_status()}
 
 
+@router.post("/complete-image")
+async def complete_furniture_image(file: UploadFile = File(...), context: UploadFile | None = File(None)):
+    from .furniture_completion import complete
+    from .furniture_reconstruction import ReconstructionError
+    from .furniture_segmentation import SegmentationError
+    try:
+        data = await file.read(10 * 1024 * 1024 + 1)
+        reference = await context.read(10 * 1024 * 1024 + 1) if context else None
+        return await run_in_threadpool(complete, data, reference, service().uploads)
+    except (ReconstructionError, SegmentationError) as exc:
+        raise HTTPException(422, str(exc)) from None
+    finally:
+        await file.close()
+        if context: await context.close()
+
+
+@router.post("/segment")
+async def segment_furniture(file: UploadFile = File(...)):
+    from .furniture_segmentation import segment, SegmentationError
+    try:
+        data = await file.read(10 * 1024 * 1024 + 1)
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(413, "图片不得超过10MB")
+        return await run_in_threadpool(segment, data)
+    except SegmentationError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except (ImportError, RuntimeError, OSError):
+        raise HTTPException(503, "自动分割暂不可用，请检查本机模型与依赖后重试。") from None
+    finally:
+        await file.close()
+
+
+@router.post("/segment/correct")
+async def correct_furniture(file: UploadFile = File(...), mask: str = Form(...), points: str = Form(...)):
+    from .furniture_segmentation import correct_mask, SegmentationError
+    try:
+        if len(points) > 8000:
+            raise SegmentationError("纠错点过多。")
+        data = await file.read(10 * 1024 * 1024 + 1)
+        return await run_in_threadpool(correct_mask, data, mask, json.loads(points))
+    except (SegmentationError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, str(exc)) from None
+    finally:
+        await file.close()
+
+
 @router.post("/analyze")
 async def analyze(files: list[UploadFile] = File(...), viewTypes: str = Form("")):
     directory = None
@@ -92,7 +138,14 @@ async def analyze(files: list[UploadFile] = File(...), viewTypes: str = Form("")
             if not size:
                 raise HTTPException(400, "图片不能为空")
         photo_urls = await run_in_threadpool(prepare_photos, directory, len(files))
-        return invoke(target.create, identifier, photo_urls, views)
+        result = invoke(target.create, identifier, photo_urls, views)
+        if any("ai-completed-" in (file.filename or "") for file in files):
+            with target.connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                draft = target.active_draft(connection, identifier)
+                draft["aiCompleted"] = True
+                target.put(connection, "furniture_drafts", draft)
+        return result
     except (HTTPException, FurnitureError) as exc:
         if directory and directory.is_dir():
             for path in directory.iterdir():

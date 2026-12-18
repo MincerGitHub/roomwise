@@ -129,3 +129,5 @@ Desktop.ini
 docs/*checks.xml
 
 !/.env.hunyuan.example
+
+/artifacts/zero123plus-v1.2/

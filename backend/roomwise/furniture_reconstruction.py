@@ -10,7 +10,7 @@ import httpx
 
 
 HUNYUAN_BASE_URL = "https://tokenhub.tencentmaas.com"
-HUNYUAN_MODEL = "hy-3d-3.0"
+HUNYUAN_MODEL = "hy-3d-3.6"
 HUNYUAN_FACE_COUNT = 10000
 HUNYUAN_TIMEOUT = httpx.Timeout(1800, connect=20)
 COS_BUCKET = "roomwise-1359876761"
